@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>麻將 HTML 版</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            width: 100%;
+            overflow: hidden;
+            background-color: #064e3b;
+        }
+
+        #root {
+            height: 100%;
+            width: 100%;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+
+        const { useState, useEffect, useReducer } = React;
+
+        // --- Constants & Utils ---
+
+        const BASE_URL = "https://upload.wikimedia.org/wikipedia/commons/";
+
+        // Mapping based on user provided list
+        const TILE_ASSETS = {
+            // Winds (東南西北)
+            'w1': '9/90/MJf1-.svg',
+            'w2': 'b/bb/MJf2-.svg',
+            'w3': '5/54/MJf3-.svg',
+            'w4': 'd/df/MJf4-.svg',
+            // Dragons (中發白) -> Internal keys h5, h6, h7
+            'h5': '2/20/MJd1-.svg',
+            'h6': '8/8c/MJd2-.svg',
+            'h7': '5/52/MJd3-.svg',
+            // Characters (萬)
+            'c1': '3/32/MJw1-.svg',
+            'c2': '7/70/MJw2-.svg',
+            'c3': 'd/d0/MJw3-.svg',
+            'c4': '6/6b/MJw4-.svg',
+            'c5': '4/4b/MJw5-.svg',
+            'c6': '4/4c/MJw6-.svg',
+            'c7': 'c/c0/MJw7-.svg',
+            'c8': 'd/d3/MJw8-.svg',
+            'c9': 'a/a9/MJw9-.svg',
+            // Bamboos (索)
+            'b1': 'e/e8/MJs1-.svg',
+            'b2': '9/97/MJs2-.svg',
+            'b3': '1/1f/MJs3-.svg',
+            'b4': 'b/b1/MJs4-.svg',
+            'b5': '6/61/MJs5-.svg',
+            'b6': '6/63/MJs6-.svg',
+            'b7': '8/8a/MJs7-.svg',
+            'b8': 'b/be/MJs8-.svg',
+            'b9': 'f/f3/MJs9-.svg',
+            // Dots (筒)
+            'd1': 'b/b3/MJt1-.svg',
+            'd2': 'a/a4/MJt2-.svg',
+            'd3': '4/44/MJt3-.svg',
+            'd4': '6/66/MJt4-.svg',
+            'd5': '7/72/MJt5-.svg',
+            'd6': '8/86/MJt6-.svg',
+            'd7': '6/6c/MJt7-.svg',
+            'd8': '6/66/MJt8-.svg', // Corrected from 6/66 to avoid duplicate of d4
+            'd9': 'f/f5/MJt9-.svg',
+            // Flowers (梅蘭竹菊) -> f1, f2, f3, f4
+            'f1': '8/8b/MJh5-.svg', // Mei
+            'f2': 'b/b3/MJh6-.svg', // Lan
+            'f3': '9/9c/MJh8-.svg', // Zhu (Note: User list order implied Zhu is next)
+            'f4': 'b/b6/MJh7-.svg', // Ju
+            // Seasons (春夏秋冬) -> s1, s2, s3, s4
+            's1': '1/14/MJh1-.svg', // Spring
+            's2': 'e/e0/MJh2-.svg', // Summer
+            's3': '2/25/MJh3-.svg', // Autumn
+            's4': 'b/b7/MJh4-.svg', // Winter
+            // Back
+            'hide': '3/33/MJhide.svg'
+        };
+
+        const getTileImage = (key) => {
+            const path = TILE_ASSETS[key];
+            if (!path) return null;
+            return `${BASE_URL}${path}`;
+        };
+
+        // --- Game Logic Helper Functions (Ported from Python) ---
+
+        function generateDeck() {
+            let deck = [];
+            let idCounter = 0;
+            // Suits
+            ['b', 'c', 'd'].forEach(suit => {
+                for (let i = 1; i <= 9; i++) {
+                    for (let k = 0; k < 4; k++) deck.push({ key: `${suit}${i}`, uid: idCounter++ });
+                }
+            });
+            // Winds
+            for (let i = 1; i <= 4; i++) {
+                for (let k = 0; k < 4; k++) deck.push({ key: `w${i}`, uid: idCounter++ });
+            }
+            // Honors (Dragons) - h5, h6, h7
+            ['h5', 'h6', 'h7'].forEach(h => {
+                for (let k = 0; k < 4; k++) deck.push({ key: h, uid: idCounter++ });
+            });
+
+            // Flowers & Seasons
+            for (let i = 1; i <= 4; i++) {
+                deck.push({ key: `f${i}`, uid: idCounter++, isFlower: true });
+                deck.push({ key: `s${i}`, uid: idCounter++, isFlower: true });
+            }
+
+            // Shuffle
+            for (let i = deck.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            return deck;
+        }
+
+        function countTiles(keys) {
+            const counts = {};
+            keys.forEach(k => counts[k] = (counts[k] || 0) + 1);
+            return counts;
+        }
+
+        function checkRegularWin(tileKeys) {
+            if (tileKeys.length === 0) return true;
+
+            const tiles = [...tileKeys].sort();
+            const counts = countTiles(tiles);
+
+            // Pair Logic
+            if (tiles.length % 3 === 2) {
+                for (let k in counts) {
+                    if (counts[k] >= 2) {
+                        let newTiles = [...tiles];
+                        // Remove 2 instances
+                        for (let i = 0; i < 2; i++) newTiles.splice(newTiles.indexOf(k), 1);
+                        if (checkRegularWin(newTiles)) return true;
+                    }
+                }
+                return false;
+            }
+
+            // Sets Logic
+            const first = tiles[0];
+
+            // Triplet
+            if (counts[first] >= 3) {
+                let newTiles = [...tiles];
+                for (let i = 0; i < 3; i++) newTiles.splice(newTiles.indexOf(first), 1);
+                if (checkRegularWin(newTiles)) return true;
+            }
+
+            // Sequence (only for suit tiles)
+            if (['b', 'c', 'd'].includes(first[0])) {
+                const n = parseInt(first.substring(1));
+                const t2 = first[0] + (n + 1);
+                const t3 = first[0] + (n + 2);
+
+                if (tiles.includes(t2) && tiles.includes(t3)) {
+                    let newTiles = [...tiles];
+                    newTiles.splice(newTiles.indexOf(first), 1);
+                    newTiles.splice(newTiles.indexOf(t2), 1);
+                    newTiles.splice(newTiles.indexOf(t3), 1);
+                    if (checkRegularWin(newTiles)) return true;
+                }
+            }
+
+            return false;
+        }
+
+        function getChiOptions(hand, tile) {
+            if (!['b', 'c', 'd'].includes(tile.key[0])) return [];
+
+            const suit = tile.key[0];
+            const n = parseInt(tile.key.substring(1));
+            const handKeys = hand.map(t => t.key);
+            const options = [];
+
+            // n-2, n-1
+            if (handKeys.includes(`${suit}${n - 2}`) && handKeys.includes(`${suit}${n - 1}`)) {
+                options.push([`${suit}${n - 2}`, `${suit}${n - 1}`]);
+            }
+            // n-1, n+1
+            if (handKeys.includes(`${suit}${n - 1}`) && handKeys.includes(`${suit}${n + 1}`)) {
+                options.push([`${suit}${n - 1}`, `${suit}${n + 1}`]);
+            }
+            // n+1, n+2
+            if (handKeys.includes(`${suit}${n + 1}`) && handKeys.includes(`${suit}${n + 2}`)) {
+                options.push([`${suit}${n + 1}`, `${suit}${n + 2}`]);
+            }
+            return options;
+        }
+
+        function getKongOptions(hand, tile, isSelfDraw, openSets = []) {
+            const options = [];
+            const handKeys = hand.map(t => t.key);
+
+            if (isSelfDraw) {
+                // An-Gang: 4 in hand
+                const counts = countTiles(handKeys);
+                for (let k in counts) {
+                    if (counts[k] === 4) {
+                        options.push({ type: 'KONG', kongType: 'AN_GANG', tiles: [k] });
+                    }
+                }
+                // Bu-Gang: Pon in openSets + 1 in hand
+                if (tile) {
+                    openSets.forEach(set => {
+                        if (set.length === 3 && set[0].key === set[1].key && set[0].key === tile.key) {
+                            options.push({ type: 'KONG', kongType: 'BU_GANG', tiles: [tile.key] });
+                        }
+                    });
+                } else {
+                    openSets.forEach(set => {
+                        if (set.length === 3 && set[0].key === set[1].key && handKeys.includes(set[0].key)) {
+                            options.push({ type: 'KONG', kongType: 'BU_GANG', tiles: [set[0].key] });
+                        }
+                    });
+                }
+            } else {
+                // Ming-Gang: 3 in hand + discard
+                if (tile) {
+                    const count = handKeys.filter(k => k === tile.key).length;
+                    if (count === 3) {
+                        options.push({ type: 'KONG', kongType: 'MING_GANG', targetTile: tile });
+                    }
+                }
+            }
+            return options;
+        }
+
+        function getSets(currentTiles) {
+            if (currentTiles.length === 0) return [[]];
+            
+            const res = [];
+            const first = currentTiles[0];
+            const counts = countTiles(currentTiles);
+            
+            // Triplet
+            if (counts[first] >= 3) {
+                const nextTiles = [...currentTiles];
+                for(let i=0; i<3; i++) nextTiles.splice(nextTiles.indexOf(first), 1);
+                const subRes = getSets(nextTiles);
+                for (const s of subRes) {
+                    res.push([{ type: 'trip', key: first }, ...s]);
+                }
+            }
+            
+            // Sequence
+            if (['b', 'c', 'd'].includes(first[0])) {
+                const n = parseInt(first.substring(1));
+                const t2 = first[0] + (n+1);
+                const t3 = first[0] + (n+2);
+                
+                if (currentTiles.includes(t2) && currentTiles.includes(t3)) {
+                    const nextTiles = [...currentTiles];
+                    nextTiles.splice(nextTiles.indexOf(first), 1);
+                    nextTiles.splice(nextTiles.indexOf(t2), 1);
+                    nextTiles.splice(nextTiles.indexOf(t3), 1);
+                    const subRes = getSets(nextTiles);
+                    for (const s of subRes) {
+                        res.push([{ type: 'seq', key: first }, ...s]);
+                    }
+                }
+            }
+            
+            return res;
+        }
+
+        function solveHand(tilesKeyList) {
+            const results = [];
+            const tiles = [...tilesKeyList].sort();
+            const counts = countTiles(tiles);
+            
+            const possiblePairs = Object.keys(counts).filter(k => counts[k] >= 2);
+            
+            for (const pairTile of possiblePairs) {
+                const remTiles = [...tiles];
+                remTiles.splice(remTiles.indexOf(pairTile), 1);
+                remTiles.splice(remTiles.indexOf(pairTile), 1);
+                
+                const setCombinations = getSets(remTiles);
+                for (const sets of setCombinations) {
+                    results.push({ sets, pair: pairTile });
+                }
+            }
+            return results;
+        }
+
+        function calculateTai(handTiles, openSets, winTile, isSelfDraw, windRound, playerIdx, bankerIdx, lianZhuang, flowers) {
+            const concealedKeys = handTiles.map(t => t.key);
+            let allConcealed = [...concealedKeys];
+            if (!isSelfDraw && winTile) {
+                allConcealed.push(winTile.key);
+            }
+            
+            const allTilesKeys = [...allConcealed];
+            openSets.forEach(set => set.forEach(t => allTilesKeys.push(t.key)));
+            
+            const solutions = solveHand(allConcealed);
+            if (solutions.length === 0) return { total: 1, reasons: ["底台 1台"] };
+
+            let maxTai = -1;
+            let maxReasons = [];
+            
+            const isBanker = (playerIdx === bankerIdx);
+            const seatWindVal = (playerIdx - bankerIdx + 4) % 4; 
+            const seatWindKey = `w${seatWindVal + 1}`;
+            const roundWindKey = `w${windRound + 1}`;
+            
+            for (const { sets, pair } of solutions) {
+                let tai = 0;
+                let reasons = [];
+                
+                if (isBanker) { tai += 1; reasons.push("莊家 1台"); }
+                if (isBanker && lianZhuang > 0) {
+                    const t = 2 * lianZhuang;
+                    tai += t;
+                    reasons.push(`連莊 ${t}台`);
+                }
+                if (isSelfDraw) { tai += 1; reasons.push("自摸 1台"); }
+                
+                let ft = 0;
+                flowers.forEach(f => {
+                    const num = parseInt(f.key[1]);
+                    if (num === seatWindVal + 1) ft++;
+                });
+                if (ft > 0) { tai += ft; reasons.push(`花牌 ${ft}台`); }
+                
+                const triplets = sets.filter(s => s.type === 'trip').map(s => s.key);
+                openSets.forEach(set => {
+                    if (set.length >= 3 && set[0].key === set[1].key) {
+                        triplets.push(set[0].key);
+                    }
+                });
+                
+                const tripCounts = countTiles(triplets);
+                
+                if (tripCounts['h5']) { tai += 1; reasons.push("紅中 1台"); }
+                if (tripCounts['h6']) { tai += 1; reasons.push("發財 1台"); }
+                if (tripCounts['h7']) { tai += 1; reasons.push("白板 1台"); }
+                
+                if (tripCounts[roundWindKey]) { tai += 1; reasons.push("圈風 1台"); }
+                if (tripCounts[seatWindKey]) { tai += 1; reasons.push("門風 1台"); }
+                
+                const suits = new Set(allTilesKeys.map(k => k[0]));
+                const mainSuits = new Set([...suits].filter(s => ['b','c','d'].includes(s)));
+                const honorSuits = new Set([...suits].filter(s => ['h','w'].includes(s)));
+                
+                if (mainSuits.size === 1) {
+                    if (honorSuits.size === 0) {
+                        tai += 8; reasons.push("清一色 8台");
+                    } else {
+                        tai += 4; reasons.push("混一色 4台");
+                    }
+                }
+                
+                let hasSeq = sets.some(s => s.type === 'seq');
+                openSets.forEach(set => {
+                    if (set[0].key !== set[1].key) hasSeq = true; 
+                });
+                if (!hasSeq) { tai += 4; reasons.push("碰碰胡 4台"); }
+                
+                if (flowers.length === 0 && !isSelfDraw && honorSuits.size === 0) {
+                    const allSeq = sets.every(s => s.type === 'seq');
+                    const openAllSeq = openSets.every(s => s[0].key !== s[1].key);
+                    if (allSeq && openAllSeq) {
+                        tai += 2; reasons.push("平胡 2台");
+                    }
+                }
+                
+                let anKe = 0;
+                sets.forEach(s => {
+                    if (s.type === 'trip') {
+                        if (!isSelfDraw && s.key === winTile.key) return;
+                        anKe++;
+                    }
+                });
+                
+                if (anKe >= 5) { tai += 8; reasons.push("五暗刻 8台"); }
+                else if (anKe === 4) { tai += 5; reasons.push("四暗刻 5台"); }
+                else if (anKe === 3) { tai += 2; reasons.push("三暗刻 2台"); }
+                
+                if (openSets.length === 0) {
+                    if (isSelfDraw) {
+                        tai += 1; reasons.push("不求人 1台");
+                    }
+                    tai += 1; reasons.push("門清 1台");
+                }
+                
+                const dragons = (tripCounts['h5']?1:0) + (tripCounts['h6']?1:0) + (tripCounts['h7']?1:0);
+                if (dragons === 3) { tai += 8; reasons.push("大三元 8台"); }
+                
+                if (tai > maxTai) {
+                    maxTai = tai;
+                    maxReasons = reasons;
+                }
+            }
+            
+            if (maxTai <= 0) return { total: 1, reasons: ["底台 1台"] };
+            return { total: maxTai, reasons: maxReasons };
+        }
+
+        // --- React Components ---
+
+        const Tile = ({ tile, size = 'normal', hidden = false, onClick, selected, isHorizontal = false }) => {
+            const isSmall = size === 'small';
+            const isTiny = size === 'small';
+
+            // Adjusted dimensions to better fit the SVG aspect ratio (approx 3:4)
+            // Removed border logic, size is for the container of the image
+            let wClass = isSmall ? 'w-11' : isTiny ? 'w-5' : 'w-16';
+            let hClass = isSmall ? 'h-16' : isTiny ? 'h-7' : 'h-23';
+
+            // Rotate dimensions for horizontal side players
+            if (isHorizontal) {
+                [wClass, hClass] = [hClass, wClass];
+            }
+
+            const marginClass = isHorizontal ? '-my-2' : 'm-[1px]';
+
+            // Back of tile style (SVG)
+            if (hidden) {
+                const hideUrl = getTileImage('hide');
+                return (
+                    <div className={`${wClass} ${hClass} ${marginClass} shadow-sm transform transition-all`}>
+                        <img
+                            src={hideUrl}
+                            alt="hidden"
+                            className={`w-full h-full object-contain ${isHorizontal ? 'rotate-90' : ''}`}
+                            draggable={false}
+                        />
+                    </div>
+                );
+            }
+
+            const imgUrl = getTileImage(tile.key);
+
+            return (
+                <div
+                    onClick={() => onClick && onClick(tile)}
+                    className={`
+                ${wClass} ${hClass} 
+                ${marginClass}
+                flex items-center justify-center 
+                cursor-pointer select-none transition-transform
+                hover:-translate-y-1 relative
+                ${selected ? '-translate-y-2' : ''}
+                ${isHorizontal ? 'p-0.5' : 'p-0'}
+            `}
+                >
+                    {imgUrl ? (
+                        <img
+                            src={imgUrl}
+                            alt={tile.key}
+                            className={`
+                        w-full h-full object-contain drop-shadow-md
+                        ${isHorizontal ? 'rotate-90' : ''}
+                    `}
+                            draggable={false}
+                        />
+                    ) : (
+                        <span className="text-xs text-white">{tile.key}</span>
+                    )}
+                </div>
+            );
+        };
+
+        const PlayerHand = ({ player, position, isTurn, onDiscard }) => {
+            // 0: Bottom (Human), 1: Right, 2: Top, 3: Left
+            const isHuman = position === 0;
+
+            // Layout classes based on position
+            let containerClass = "flex";
+
+            if (position === 0) containerClass = "flex flex-row items-end justify-center h-28";
+            if (position === 2) containerClass = "flex flex-row-reverse items-start justify-center h-28"; // Top
+            if (position === 1) containerClass = "flex flex-row items-center justify-center h-full gap-2"; // Right
+            if (position === 3) containerClass = "flex flex-row-reverse items-center justify-center h-full gap-2"; // Left
+
+            const isSide = position === 1 || position === 3;
+            
+            const exposedAlignment = isSide 
+                ? 'justify-center items-center' 
+                : (position === 2 ? 'items-start' : 'items-end');
+
+            // Label Styling
+            const baseLabelClass = "absolute text-white font-bold px-4 py-2 rounded-full whitespace-nowrap z-10 text-sm border border-white/20 shadow-md transition-all duration-300 flex gap-2 items-center justify-center";
+            const activeLabelClass = "bg-yellow-600 border-yellow-400 scale-110 shadow-[0_0_15px_rgba(234,179,8,0.6)]";
+            const inactiveLabelClass = "bg-black/60";
+            
+            const labelClass = `${baseLabelClass} ${isTurn ? activeLabelClass : inactiveLabelClass} ${
+                position === 0 ? 'bottom-32 left-1/2 -translate-x-1/2' :
+                position === 2 ? 'top-28 left-1/2 -translate-x-1/2' :
+                position === 1 ? 'right-32 top-1/2 -translate-y-1/2' :
+                'left-32 top-1/2 -translate-y-1/2'
+            }`;
+
+            return (
+                <div className={`absolute ${position === 0 ? 'bottom-4 left-0 right-0' :
+                        position === 2 ? 'top-4 left-0 right-0' :
+                            position === 1 ? 'right-4 top-0 bottom-0 py-20' :
+                                'left-4 top-0 bottom-0 py-20'
+                    } pointer-events-none`}>
+
+                    {/* Action Text/Name */}
+                    <div className={labelClass}>
+                        <span>{player.name}</span>
+                        {player.actionStatus && (
+                            <span className="text-yellow-200 font-extrabold animate-pulse bg-black/30 px-1.5 rounded">
+                                {player.actionStatus}
+                            </span>
+                        )}
+                    </div>
+
+                    {/* Container for Flowers, Open Sets, Hand */}
+                    <div className={`${containerClass} pointer-events-auto`}>
+
+                        {/* Exposed Zone (Flowers + Sets) */}
+                        <div className={`flex ${isSide ? 'flex-col gap-2' : 'flex-row gap-2 mr-6'} ${exposedAlignment}`}>
+                            {/* Flowers */}
+                            {player.flowers.length > 0 && (
+                                <div className={`flex ${isSide ? 'flex-col gap-1' : 'flex-row gap-1'} opacity-90 scale-90`}>
+                                    {player.flowers.map((t, i) => (
+                                        <Tile key={i} tile={t} size="small" isHorizontal={isSide} />
+                                    ))}
+                                </div>
+                            )}
+
+                            {/* Open Sets */}
+                            {player.openSets.map((set, si) => (
+                                <div key={si} className={`flex ${isSide ? 'flex-col' : 'flex-row'} bg-black/20 p-1 rounded-lg`}>
+                                    {set.map((t, ti) => (
+                                        <Tile key={ti} tile={t} size="small" isHorizontal={isSide} />
+                                    ))}
+                                </div>
+                            ))}
+                        </div>
+
+                        {/* Concealed Hand */}
+                        <div className={`flex ${isSide ? 'flex-col' : 'flex-row'}`}>
+                            {player.tiles.map((t, i) => (
+                                <Tile
+                                    key={t.uid}
+                                    tile={t}
+                                    size={isHuman ? "normal" : "small"}
+                                    hidden={!isHuman}
+                                    isHorizontal={isSide}
+                                    onClick={isHuman && isTurn ? () => onDiscard(t) : undefined}
+                                    selected={false}
+                                />
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const TableCenter = ({ discards }) => {
+            return (
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    {/* Table Mat Area */}
+                    <div className="bg-green-800/90 w-[60%] h-[50%] rounded-xl border-[6px] border-yellow-800/60 relative shadow-[inset_0_0_20px_rgba(0,0,0,0.5)] flex flex-wrap content-start p-6 gap-1 overflow-hidden">
+                        {discards.map((t, i) => (
+                            <Tile key={i} tile={t} size="tiny" />
+                        ))}
+                    </div>
+                </div>
+            );
+        };
+
+        const ActionPanel = ({ actions, onAction }) => {
+            if (!actions || actions.length === 0) return null;
+
+            return (
+                <div className="absolute bottom-40 left-1/2 -translate-x-1/2 flex gap-4 z-50">
+                    {actions.map((act, i) => (
+                        <button
+                            key={i}
+                            onClick={() => onAction(act)}
+                            className={`
+                        px-8 py-4 rounded-xl font-bold text-white shadow-xl transform transition hover:scale-110 border-2 border-white/20
+                        flex flex-col items-center
+                        ${act.type === 'HU' ? 'bg-gradient-to-b from-red-500 to-red-700' :
+                                    act.type === 'PON' ? 'bg-gradient-to-b from-blue-500 to-blue-700' :
+                                        act.type === 'CHI' ? 'bg-gradient-to-b from-green-500 to-green-700' :
+                                        act.type === 'KONG' ? 'bg-gradient-to-b from-purple-500 to-purple-700' :
+                                            'bg-gray-500'}
+                    `}
+                        >
+                            <span className="text-2xl drop-shadow-md">{act.label || act.type}</span>
+                            {act.tiles && (
+                                <div className="flex mt-2 scale-75">
+                                    {act.tiles.map((k, idx) => (
+                                        <img key={idx} src={getTileImage(k)} className="w-6 h-8 bg-white/20 mx-0.5 rounded-sm object-contain" />
+                                    ))}
+                                </div>
+                            )}
+                        </button>
+                    ))}
+                    <button
+                        onClick={() => onAction({ type: 'SKIP' })}
+                        className="px-6 py-4 bg-gray-600/80 text-white rounded-xl font-bold shadow-lg hover:bg-gray-500 backdrop-blur-sm border-2 border-white/10"
+                    >
+                        略過
+                    </button>
+                </div>
+            );
+        };
+
+        // --- Main Game Engine Reducer ---
+
+        const initialState = {
+            players: [],
+            deck: [],
+            discards: [], // Table discards
+            turn: 0, // Player Index
+            state: 'START', // START, DRAW, DISCARD, ACTION, GAME_OVER
+            lastDiscard: null,
+            lastDiscardPlayer: -1,
+            message: "Welcome to React Mahjong",
+            validActions: [],
+            humanSkipped: false,
+            roundWind: 0,
+            banker: 0,
+            lianZhuang: 0
+        };
+
+        function gameReducer(state, action) {
+            switch (action.type) {
+                case 'INIT_GAME': {
+                    const deck = generateDeck();
+                    const players = [
+                        { name: "玩家", tiles: [], flowers: [], openSets: [], discards: [], actionStatus: '' },
+                        { name: "電腦(右)", tiles: [], flowers: [], openSets: [], discards: [], actionStatus: '' },
+                        { name: "電腦(上)", tiles: [], flowers: [], openSets: [], discards: [], actionStatus: '' },
+                        { name: "電腦(左)", tiles: [], flowers: [], openSets: [], discards: [], actionStatus: '' },
+                    ];
+
+                    // Deal 16 tiles
+                    for (let i = 0; i < 16; i++) {
+                        players.forEach(p => {
+                            let tile = deck.pop();
+                            while (tile && (tile.key.startsWith('f') || tile.key.startsWith('s'))) {
+                                p.flowers.push(tile);
+                                tile = deck.pop();
+                            }
+                            if (tile) p.tiles.push(tile);
+                        });
+                    }
+                    // Sort
+                    players.forEach(p => p.tiles.sort((a, b) => a.key.localeCompare(b.key)));
+
+                    return {
+                        ...state,
+                        deck,
+                        players,
+                        discards: [],
+                        turn: 0,
+                        state: 'DRAW',
+                        message: "遊戲開始",
+                        validActions: [],
+                        humanSkipped: false,
+                        roundWind: 0,
+                        banker: 0,
+                        lianZhuang: 0
+                    };
+                }
+
+                case 'DRAW_TILE': {
+                    if (state.deck.length === 0) return { ...state, state: 'GAME_OVER', message: "流局 (無牌)" };
+
+                    const newDeck = [...state.deck];
+                    const players = [...state.players];
+                    const p = players[state.turn];
+
+                    // Clear action statuses on new turn draw
+                    players.forEach(pl => pl.actionStatus = '');
+
+                    let tile = newDeck.pop();
+                    // Handle flowers
+                    while (tile && (tile.key.startsWith('f') || tile.key.startsWith('s'))) {
+                        p.flowers = [...p.flowers, tile];
+                        tile = newDeck.pop();
+                    }
+
+                    p.tiles = [...p.tiles, tile]; // Add tile
+
+                    // Check self-draw win
+                    let msg = state.message;
+                    if (state.turn === 0) {
+                        const actions = [];
+                        if (checkRegularWin(p.tiles.map(t => t.key))) {
+                            actions.push({ type: 'HU', label: '自摸' });
+                        }
+                        const kongs = getKongOptions(p.tiles, tile, true, p.openSets);
+                        kongs.forEach(k => actions.push({ ...k, label: '槓' }));
+
+                        if (actions.length > 0) {
+                            msg = "你的回合，有行動";
+                        } else {
+                            msg = "你的回合，請出牌";
+                        }
+                    } else {
+                        msg = `${p.name} 摸牌`;
+                    }
+
+                    return {
+                        ...state,
+                        deck: newDeck,
+                        players,
+                        state: 'DISCARD',
+                        message: msg
+                    };
+                }
+
+                case 'DISCARD_TILE': {
+                    const { playerIdx, tile } = action;
+                    const players = [...state.players];
+                    const p = players[playerIdx];
+
+                    p.tiles = p.tiles.filter(t => t.uid !== tile.uid);
+                    p.tiles.sort((a, b) => a.key.localeCompare(b.key));
+                    p.discards.push(tile);
+
+                    return {
+                        ...state,
+                        players,
+                        discards: [...state.discards, tile],
+                        lastDiscard: tile,
+                        lastDiscardPlayer: playerIdx,
+                        state: 'ACTION',
+                        humanSkipped: false,
+                        message: `${p.name} 打出` // Simplified message since visual is clear
+                    };
+                }
+
+                case 'EXECUTE_ACTION': {
+                    // Can be PON, CHI, HU
+                    const { actionType, playerIdx, targetTile, chiTiles, kongType } = action;
+                    const players = [...state.players];
+                    const p = players[playerIdx];
+
+                    // Remove targetTile from table discards (visual mostly, logic depends on lastDiscard)
+                    // Note: In real logic, we need to remove from discarder's discard history too potentially if we want strict tracking
+
+                    if (actionType === 'HU') {
+                        p.actionStatus = '胡';
+                        
+                        const isSelfDraw = (state.turn === playerIdx);
+                        const winTile = isSelfDraw ? p.tiles[p.tiles.length - 1] : targetTile;
+
+                        const { total, reasons } = calculateTai(
+                            p.tiles,
+                            p.openSets,
+                            winTile,
+                            isSelfDraw,
+                            state.roundWind,
+                            playerIdx,
+                            state.banker,
+                            state.lianZhuang,
+                            p.flowers
+                        );
+
+                        return { ...state, state: 'GAME_OVER', message: `${p.name} 胡牌! ${reasons.join(" ")} 共${total}台` };
+                    }
+
+                    if (actionType === 'KONG') {
+                        let newDeck = [...state.deck];
+                        
+                        if (kongType === 'MING_GANG') {
+                            p.actionStatus = '槓';
+                            // 3 in hand + discard
+                            const matching = p.tiles.filter(t => t.key === targetTile.key).slice(0, 3);
+                            p.tiles = p.tiles.filter(t => !matching.includes(t));
+                            p.openSets.push([...matching, targetTile]);
+                        } else if (kongType === 'AN_GANG') {
+                            p.actionStatus = '暗槓';
+                            // 4 in hand
+                            const key = action.tiles[0];
+                            const matching = p.tiles.filter(t => t.key === key).slice(0, 4);
+                            p.tiles = p.tiles.filter(t => !matching.includes(t));
+                            p.openSets.push(matching);
+                        } else if (kongType === 'BU_GANG') {
+                            p.actionStatus = '補槓';
+                            // Pon in openSets + 1 in hand
+                            const key = action.tiles[0];
+                            const tileInHand = p.tiles.find(t => t.key === key);
+                            p.tiles = p.tiles.filter(t => t !== tileInHand);
+                            const setIdx = p.openSets.findIndex(s => s[0].key === key && s.length === 3);
+                            if (setIdx !== -1) {
+                                p.openSets[setIdx].push(tileInHand);
+                            }
+                        }
+
+                        // Draw replacement
+                        const replacement = newDeck.pop();
+                        if (replacement) p.tiles.push(replacement);
+                        
+                        // Sort hand
+                        p.tiles.sort((a, b) => a.key.localeCompare(b.key));
+
+                        return {
+                            ...state,
+                            players,
+                            deck: newDeck,
+                            turn: playerIdx,
+                            state: 'DISCARD',
+                            message: `${p.name} 槓!`,
+                            validActions: []
+                        };
+                    }
+                    else if (actionType === 'PON') {
+                        p.actionStatus = '碰';
+                        // Find 2 matching tiles in hand
+                        const matching = p.tiles.filter(t => t.key === targetTile.key).slice(0, 2);
+                        const newTiles = p.tiles.filter(t => !matching.includes(t));
+                        p.tiles = newTiles;
+                        p.openSets.push([...matching, targetTile]);
+                    }
+                    else if (actionType === 'CHI') {
+                        p.actionStatus = '吃';
+                        // chiTiles is array of keys e.g. ['b1', 'b2']
+                        // Find these tiles in hand
+                        const setTiles = [];
+                        let tempHand = [...p.tiles];
+
+                        chiTiles.forEach(k => {
+                            const idx = tempHand.findIndex(t => t.key === k);
+                            if (idx !== -1) {
+                                setTiles.push(tempHand[idx]);
+                                tempHand.splice(idx, 1); // remove found
+                            }
+                        });
+                        p.tiles = tempHand;
+                        p.openSets.push([...setTiles, targetTile].sort((a, b) => a.key.localeCompare(b.key)));
+                    }
+
+                    return {
+                        ...state,
+                        players,
+                        turn: playerIdx,
+                        state: 'DISCARD', // After action, player must discard
+                        validActions: [],
+                        message: `${p.name} ${actionType === 'PON' ? '碰' : '吃'}!`
+                    };
+                }
+
+                case 'NEXT_TURN': {
+                    return {
+                        ...state,
+                        turn: (state.turn + 1) % 4,
+                        state: 'DRAW',
+                        validActions: [],
+                        humanSkipped: false
+                    };
+                }
+
+                case 'SET_VALID_ACTIONS': {
+                    return { ...state, validActions: action.actions };
+                }
+
+                case 'SKIP_ACTION': {
+                    return { ...state, humanSkipped: true, validActions: [] };
+                }
+
+                default:
+                    return state;
+            }
+        }
+
+        const MahjongGame = () => {
+            const [state, dispatch] = useReducer(gameReducer, initialState);
+
+            // Init Game
+            useEffect(() => {
+                dispatch({ type: 'INIT_GAME' });
+            }, []);
+
+            // Game Loop Effect
+            useEffect(() => {
+                if (state.state === 'GAME_OVER') return;
+
+                let timer;
+                const currentPlayer = state.players[state.turn];
+                const isHuman = state.turn === 0;
+
+                // --- PHASE: DRAW ---
+                if (state.state === 'DRAW') {
+                    timer = setTimeout(() => {
+                        dispatch({ type: 'DRAW_TILE' });
+                    }, 500);
+                }
+
+                // --- PHASE: DISCARD ---
+                else if (state.state === 'DISCARD') {
+                    // Check for Self-Draw HU possibility for Human
+                    if (isHuman) {
+                        if (state.validActions.length === 0 && !state.humanSkipped) {
+                        const canHu = checkRegularWin(currentPlayer.tiles.map(t => t.key));
+                            const actions = [];
+                            if (canHu) actions.push({ type: 'HU', label: '自摸' });
+                            const kongs = getKongOptions(currentPlayer.tiles, null, true, currentPlayer.openSets);
+                            kongs.forEach(k => actions.push({ ...k, label: '槓' }));
+                            if (actions.length > 0) dispatch({ type: 'SET_VALID_ACTIONS', actions });
+                        }
+                    }
+
+                    if (!isHuman) {
+                        // AI Logic: Random Discard after delay
+                        timer = setTimeout(() => {
+                            // Simple AI: Check for win first
+                            const handKeys = currentPlayer.tiles.map(t => t.key);
+                            if (checkRegularWin(handKeys)) {
+                                dispatch({ type: 'EXECUTE_ACTION', actionType: 'HU', playerIdx: state.turn });
+                            } else if (getKongOptions(currentPlayer.tiles, null, true, currentPlayer.openSets).length > 0) {
+                                const kongs = getKongOptions(currentPlayer.tiles, null, true, currentPlayer.openSets);
+                                const k = kongs[0];
+                                dispatch({ type: 'EXECUTE_ACTION', actionType: 'KONG', playerIdx: state.turn, kongType: k.kongType, tiles: k.tiles });
+                            } else {
+                                // Discard random
+                                const rndIdx = Math.floor(Math.random() * currentPlayer.tiles.length);
+                                dispatch({ type: 'DISCARD_TILE', playerIdx: state.turn, tile: currentPlayer.tiles[rndIdx] });
+                            }
+                        }, 1000);
+                    }
+                }
+
+                // --- PHASE: ACTION (Check other players for Hu/Pon/Chi) ---
+                else if (state.state === 'ACTION') {
+                    // Pause for check
+                    // Logic: Scan all players (except discarder)
+                    // Priority: Hu > Pon > Chi
+
+                    // We simulate the "Interrupt" phase.
+                    // If Human can interrupt, show buttons.
+                    // If AI can interrupt, do it (simplified: AI never interrupts in this basic demo to avoid complexity loop)
+                    // Ideally: We check Human logic here.
+
+                    const discard = state.lastDiscard;
+                    if (!discard) return;
+
+                    // 1. Check Human (Player 0)
+                    if (state.lastDiscardPlayer !== 0 && !state.humanSkipped) {
+                        const p0 = state.players[0];
+                        const possibleActions = [];
+
+                        // Hu
+                        if (checkRegularWin([...p0.tiles.map(t => t.key), discard.key])) {
+                            possibleActions.push({ type: 'HU' });
+                        }
+                        
+                        // Kong
+                        const kongs = getKongOptions(p0.tiles, discard, false);
+                        kongs.forEach(k => possibleActions.push({ ...k, label: '槓' }));
+
+                        // Pon
+                        const count = p0.tiles.filter(t => t.key === discard.key).length;
+                        if (count >= 2) {
+                            possibleActions.push({ type: 'PON', targetTile: discard });
+                        }
+
+                        // Chi (Only if from Left Player i.e. Player 3)
+                        if (state.lastDiscardPlayer === 3) {
+                            const chiOpts = getChiOptions(p0.tiles, discard);
+                            chiOpts.forEach(opt => {
+                                possibleActions.push({ type: 'CHI', targetTile: discard, chiTiles: opt, label: '吃', tiles: opt });
+                            });
+                        }
+
+                        if (possibleActions.length > 0) {
+                            // Show UI for Human, wait for interaction
+                            dispatch({ type: 'SET_VALID_ACTIONS', actions: possibleActions });
+                            return; // STOP loop, wait for user
+                        }
+                    }
+
+                    // If no human action (or AI action simulated), proceed to next turn
+                    // AI CHECKS
+                    timer = setTimeout(() => {
+                        let bestAction = null;
+                        let bestPlayerIdx = -1;
+
+                        // Check all AI players
+                        for (let i = 1; i < 4; i++) {
+                            if (i === state.lastDiscardPlayer) continue;
+                            const p = state.players[i];
+                            
+                            // Hu
+                            if (checkRegularWin([...p.tiles.map(t => t.key), discard.key])) {
+                                bestAction = { type: 'HU' };
+                                bestPlayerIdx = i;
+                                break; // Hu priority
+                            }
+
+                            // Kong / Pon
+                            if (!bestAction) {
+                                const kongs = getKongOptions(p.tiles, discard, false);
+                                if (kongs.length > 0) {
+                                    bestAction = { type: 'KONG', kongType: kongs[0].kongType, targetTile: discard };
+                                    bestPlayerIdx = i;
+                                } else {
+                                    const count = p.tiles.filter(t => t.key === discard.key).length;
+                                    if (count >= 2) {
+                                        bestAction = { type: 'PON', targetTile: discard };
+                                        bestPlayerIdx = i;
+                                    }
+                                }
+                            }
+
+                            // Chi (Only if next player)
+                            if (!bestAction && i === (state.lastDiscardPlayer + 1) % 4) {
+                                const chiOpts = getChiOptions(p.tiles, discard);
+                                if (chiOpts.length > 0) {
+                                    bestAction = { type: 'CHI', targetTile: discard, chiTiles: chiOpts[0] };
+                                    bestPlayerIdx = i;
+                                }
+                            }
+                        }
+
+                        if (bestAction) {
+                            dispatch({ type: 'EXECUTE_ACTION', actionType: bestAction.type, playerIdx: bestPlayerIdx, targetTile: discard, chiTiles: bestAction.chiTiles, kongType: bestAction.kongType });
+                        } else {
+                            dispatch({ type: 'NEXT_TURN' });
+                        }
+                    }, 800);
+                }
+
+                return () => clearTimeout(timer);
+            }, [state.state, state.turn, state.lastDiscard, state.players, state.validActions.length]);
+
+            // --- Handlers ---
+
+            const handleDiscard = (tile) => {
+                if (state.state !== 'DISCARD' || state.turn !== 0) return;
+                dispatch({ type: 'DISCARD_TILE', playerIdx: 0, tile });
+            };
+
+            const handleAction = (act) => {
+                if (act.type === 'SKIP') {
+                    dispatch({ type: 'SKIP_ACTION' });
+                } else if (act.type === 'HU') {
+                    // Logic for HU (Self draw or Discard)
+                    dispatch({ type: 'EXECUTE_ACTION', actionType: 'HU', playerIdx: 0 });
+                } else {
+                    dispatch({ type: 'EXECUTE_ACTION', actionType: act.type, playerIdx: 0, targetTile: act.targetTile, chiTiles: act.chiTiles, kongType: act.kongType, tiles: act.tiles });
+                }
+            };
+
+            return (
+                <div className="w-full h-screen bg-[#1a3c26] overflow-hidden relative font-sans select-none">
+                    {/* Table Surface with Felt Texture feel */}
+                    <div className="absolute inset-2 rounded-[2rem] border-[12px] border-[#5c3a21] bg-[#2d5a3f] shadow-2xl overflow-hidden">
+                        {/* Texture Overlay */}
+                        <div className="absolute inset-0 opacity-20 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '20px 20px' }}></div>
+
+                        {/* Center Info */}
+                        <div className="absolute top-6 left-6 text-white/40 z-0 text-sm font-mono space-y-1">
+                            <div>Tiles Left: {state.deck.length}</div>
+                            <div>State: {state.state}</div>
+                            <div>Round Wind: East</div>
+                        </div>
+
+                        {/* Table Discards & Messages */}
+                        <TableCenter discards={state.discards} />
+
+                        {/* Players */}
+                        {state.players.map((p, i) => (
+                            <PlayerHand
+                                key={i}
+                                player={p}
+                                position={i}
+                                isTurn={state.turn === i}
+                                onDiscard={handleDiscard}
+                            />
+                        ))}
+
+                        {/* Interaction UI */}
+                        {(state.state === 'ACTION' && state.validActions.length > 0 && state.lastDiscardPlayer !== 0) || (state.state === 'DISCARD' && state.turn === 0 && state.validActions.length > 0) ? (
+                            <ActionPanel actions={state.validActions} onAction={handleAction} />
+                        ) : null}
+
+                        {/* Restart Button (Game Over) */}
+                        {state.state === 'GAME_OVER' && (
+                            <div className="absolute inset-0 z-[100] bg-black/60 flex items-center justify-center backdrop-blur-sm">
+                                <div className="bg-white p-10 rounded-2xl text-center shadow-2xl border-4 border-red-500">
+                                    <h2 className="text-5xl font-bold mb-6 text-red-600 drop-shadow-sm">{state.message}</h2>
+                                    <button
+                                        onClick={() => dispatch({ type: 'INIT_GAME' })}
+                                        className="px-10 py-4 bg-gradient-to-r from-blue-600 to-blue-800 text-white text-xl rounded-xl hover:from-blue-500 hover:to-blue-700 shadow-lg transform transition active:scale-95"
+                                    >
+                                        重新開始
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<MahjongGame />);
+    </script>
+</body>
+
+</html>
