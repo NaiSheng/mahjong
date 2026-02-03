@@ -426,19 +426,25 @@
 
         const Tile = ({ tile, size = 'normal', hidden = false, onClick, selected, isHorizontal = false }) => {
             const isSmall = size === 'small';
-            const isTiny = size === 'small';
+            const isTiny = size === 'tiny';
 
-            // Adjusted dimensions to better fit the SVG aspect ratio (approx 3:4)
-            // Removed border logic, size is for the container of the image
-            let wClass = isSmall ? 'w-11' : isTiny ? 'w-5' : 'w-16';
-            let hClass = isSmall ? 'h-16' : isTiny ? 'h-7' : 'h-23';
+            // Responsive sizes using vh
+            let wClass, hClass;
+            
+            if (isTiny || isSmall) {
+                wClass = 'w-[5.6vh]';
+                hClass = 'h-[8vh]';
+            } else {
+                wClass = 'w-[9.1vh]';
+                hClass = 'h-[13vh]';
+            }
 
             // Rotate dimensions for horizontal side players
             if (isHorizontal) {
                 [wClass, hClass] = [hClass, wClass];
             }
 
-            const marginClass = isHorizontal ? '-my-2' : 'm-[1px]';
+            const marginClass = isHorizontal ? '-my-[1.5vh]' : 'm-[0.2vh]';
 
             // Back of tile style (SVG)
             if (hidden) {
@@ -494,10 +500,10 @@
             // Layout classes based on position
             let containerClass = "flex";
 
-            if (position === 0) containerClass = "flex flex-row items-end justify-center h-28";
-            if (position === 2) containerClass = "flex flex-row-reverse items-start justify-center h-28"; // Top
-            if (position === 1) containerClass = "flex flex-row items-center justify-center h-full gap-2"; // Right
-            if (position === 3) containerClass = "flex flex-row-reverse items-center justify-center h-full gap-2"; // Left
+            if (position === 0) containerClass = "flex flex-row items-end justify-center h-[18vh]";
+            if (position === 2) containerClass = "flex flex-row-reverse items-start justify-center h-[18vh]"; // Top
+            if (position === 1) containerClass = "flex flex-row items-center justify-center h-full gap-[0.5vh]"; // Right
+            if (position === 3) containerClass = "flex flex-row-reverse items-center justify-center h-full gap-[0.5vh]"; // Left
 
             const isSide = position === 1 || position === 3;
             
@@ -511,17 +517,17 @@
             const inactiveLabelClass = "bg-black/60";
             
             const labelClass = `${baseLabelClass} ${isTurn ? activeLabelClass : inactiveLabelClass} ${
-                position === 0 ? 'bottom-32 left-1/2 -translate-x-1/2' :
-                position === 2 ? 'top-28 left-1/2 -translate-x-1/2' :
-                position === 1 ? 'right-32 top-1/2 -translate-y-1/2' :
-                'left-32 top-1/2 -translate-y-1/2'
+                position === 0 ? 'bottom-[22vh] left-1/2 -translate-x-1/2' :
+                position === 2 ? 'top-[20vh] left-1/2 -translate-x-1/2' :
+                position === 1 ? 'right-[20vh] top-1/2 -translate-y-1/2' :
+                'left-[20vh] top-1/2 -translate-y-1/2'
             }`;
 
             return (
-                <div className={`absolute ${position === 0 ? 'bottom-4 left-0 right-0' :
-                        position === 2 ? 'top-4 left-0 right-0' :
-                            position === 1 ? 'right-4 top-0 bottom-0 py-20' :
-                                'left-4 top-0 bottom-0 py-20'
+                <div className={`absolute ${position === 0 ? 'bottom-[2vh] left-0 right-0' :
+                        position === 2 ? 'top-[2vh] left-0 right-0' :
+                            position === 1 ? 'right-[2vh] top-0 bottom-0 py-[10vh]' :
+                                'left-[2vh] top-0 bottom-0 py-[10vh]'
                     } pointer-events-none`}>
 
                     {/* Action Text/Name */}
@@ -538,10 +544,10 @@
                     <div className={`${containerClass} pointer-events-auto`}>
 
                         {/* Exposed Zone (Flowers + Sets) */}
-                        <div className={`flex ${isSide ? 'flex-col gap-2' : 'flex-row gap-2 mr-6'} ${exposedAlignment}`}>
+                        <div className={`flex ${isSide ? 'flex-col gap-[1vh]' : 'flex-row gap-[1vh] mr-[3vh]'} ${exposedAlignment}`}>
                             {/* Flowers */}
                             {player.flowers.length > 0 && (
-                                <div className={`flex ${isSide ? 'flex-col gap-1' : 'flex-row gap-1'} opacity-90 scale-90`}>
+                                <div className={`flex ${isSide ? 'flex-col gap-[0.2vh]' : 'flex-row gap-[0.2vh]'} opacity-90 scale-90`}>
                                     {player.flowers.map((t, i) => (
                                         <Tile key={i} tile={t} size="small" isHorizontal={isSide} />
                                     ))}
@@ -550,7 +556,7 @@
 
                             {/* Open Sets */}
                             {player.openSets.map((set, si) => (
-                                <div key={si} className={`flex ${isSide ? 'flex-col' : 'flex-row'} bg-black/20 p-1 rounded-lg`}>
+                                <div key={si} className={`flex ${isSide ? 'flex-col' : 'flex-row'} bg-black/20 p-[0.5vh] rounded-lg`}>
                                     {set.map((t, ti) => (
                                         <Tile key={ti} tile={t} size="small" isHorizontal={isSide} />
                                     ))}
@@ -581,7 +587,7 @@
             return (
                 <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                     {/* Table Mat Area */}
-                    <div className="bg-green-800/90 w-[60%] h-[50%] rounded-xl border-[6px] border-yellow-800/60 relative shadow-[inset_0_0_20px_rgba(0,0,0,0.5)] flex flex-wrap content-start p-6 gap-1 overflow-hidden">
+                    <div className="bg-green-800/90 w-[60%] h-[50%] rounded-xl border-[0.6vh] border-yellow-800/60 relative shadow-[inset_0_0_20px_rgba(0,0,0,0.5)] flex flex-wrap content-start p-[2vh] gap-[0.5vh] overflow-hidden">
                         {discards.map((t, i) => (
                             <Tile key={i} tile={t} size="tiny" />
                         ))}
@@ -594,13 +600,13 @@
             if (!actions || actions.length === 0) return null;
 
             return (
-                <div className="absolute bottom-40 left-1/2 -translate-x-1/2 flex gap-4 z-50">
+                <div className="absolute bottom-[25vh] left-1/2 -translate-x-1/2 flex gap-[2vh] z-50">
                     {actions.map((act, i) => (
                         <button
                             key={i}
                             onClick={() => onAction(act)}
                             className={`
-                        px-8 py-4 rounded-xl font-bold text-white shadow-xl transform transition hover:scale-110 border-2 border-white/20
+                        px-[4vh] py-[2vh] rounded-xl font-bold text-white shadow-xl transform transition hover:scale-110 border-2 border-white/20
                         flex flex-col items-center
                         ${act.type === 'HU' ? 'bg-gradient-to-b from-red-500 to-red-700' :
                                     act.type === 'PON' ? 'bg-gradient-to-b from-blue-500 to-blue-700' :
@@ -609,11 +615,11 @@
                                             'bg-gray-500'}
                     `}
                         >
-                            <span className="text-2xl drop-shadow-md">{act.label || act.type}</span>
+                            <span className="text-[2.5vh] drop-shadow-md">{act.label || act.type}</span>
                             {act.tiles && (
-                                <div className="flex mt-2 scale-75">
+                                <div className="flex mt-[1vh] scale-75">
                                     {act.tiles.map((k, idx) => (
-                                        <img key={idx} src={getTileImage(k)} className="w-6 h-8 bg-white/20 mx-0.5 rounded-sm object-contain" />
+                                        <img key={idx} src={getTileImage(k)} className="w-[3vh] h-[4vh] bg-white/20 mx-0.5 rounded-sm object-contain" />
                                     ))}
                                 </div>
                             )}
@@ -621,7 +627,7 @@
                     ))}
                     <button
                         onClick={() => onAction({ type: 'SKIP' })}
-                        className="px-6 py-4 bg-gray-600/80 text-white rounded-xl font-bold shadow-lg hover:bg-gray-500 backdrop-blur-sm border-2 border-white/10"
+                        className="px-[3vh] py-[2vh] bg-gray-600/80 text-white rounded-xl font-bold shadow-lg hover:bg-gray-500 backdrop-blur-sm border-2 border-white/10 text-[2.5vh]"
                     >
                         略過
                     </button>
@@ -1071,9 +1077,9 @@
             return (
                 <div className="w-full h-screen bg-[#1a3c26] overflow-hidden relative font-sans select-none">
                     {/* Table Surface with Felt Texture feel */}
-                    <div className="absolute inset-2 rounded-[2rem] border-[12px] border-[#5c3a21] bg-[#2d5a3f] shadow-2xl overflow-hidden">
+                    <div className="absolute inset-[1vh] rounded-[3vh] border-[1.2vh] border-[#5c3a21] bg-[#2d5a3f] shadow-2xl overflow-hidden">
                         {/* Texture Overlay */}
-                        <div className="absolute inset-0 opacity-20 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '20px 20px' }}></div>
+                        <div className="absolute inset-0 opacity-20 pointer-events-none" style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '2vh 2vh' }}></div>
 
                         {/* Center Info */}
                         <div className="absolute top-6 left-6 text-white/40 z-0 text-sm font-mono space-y-1">
