@@ -4,15 +4,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <meta name="theme-color" content="#0b2d1e">
+    <meta name="theme-color" content="#1a3c26">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <meta name="description" content="台灣十六張麻將網頁版，支援手機直向單手操作與電腦全螢幕牌桌介面。">
-    <title>台灣麻將 · 十六張</title>
+    <meta name="description" content="台灣十六張麻將網頁版，支援牌山開門、尾端補花補槓、擲骰動畫、風圈連莊、花牌台數與籌碼結算。">
+    <title>麻將 HTML 版</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='8' y='4' width='48' height='56' rx='10' fill='%23faf7ee' stroke='%231e5c40' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' font-weight='900' fill='%23c81e1e' font-family='sans-serif'%3E%E4%B8%AD%3C/text%3E%3C/svg%3E">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- React & ReactDOM -->
@@ -21,15 +18,6 @@
     <!-- Babel -->
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
     <style>
-        :root {
-            --felt-center: #1e5c40;
-            --felt-mid: #123e2a;
-            --felt-edge: #082317;
-            --wood-dark: #3b2212;
-            --wood-mid: #5a361d;
-            --brass: #e0b354;
-        }
-
         html,
         body {
             margin: 0;
@@ -38,8 +26,7 @@
             height: 100dvh;
             width: 100%;
             overflow: hidden;
-            background-color: var(--felt-edge);
-            font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            background-color: #064e3b;
             -webkit-tap-highlight-color: transparent;
             overscroll-behavior: none;
         }
@@ -50,23 +37,18 @@
             width: 100%;
         }
 
-        .mahjong-felt {
-            background: radial-gradient(ellipse at 50% 42%, var(--felt-center) 0%, var(--felt-mid) 60%, var(--felt-edge) 100%);
-        }
-
         .touch-target {
             touch-action: manipulation;
         }
 
         .safe-top {
-            padding-top: max(0.375rem, env(safe-area-inset-top));
+            padding-top: max(0.25rem, env(safe-area-inset-top));
         }
 
         .safe-bottom {
-            padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+            padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
         }
 
-        /* Subtle custom scrollbar for discard pond and exposed sets */
         .thin-scroll::-webkit-scrollbar {
             width: 4px;
             height: 4px;
@@ -78,16 +60,16 @@
         }
 
         .thin-scroll::-webkit-scrollbar-thumb {
-            background: rgba(224, 179, 84, 0.35);
+            background: rgba(234, 179, 8, 0.4);
             border-radius: 9999px;
         }
 
         @keyframes pulseGold {
             0%, 100% {
-                box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.9), 0 0 12px rgba(251, 191, 36, 0.55);
+                box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.95), 0 0 10px rgba(251, 191, 36, 0.55);
             }
             50% {
-                box-shadow: 0 0 0 3px rgba(253, 224, 71, 1), 0 0 18px rgba(251, 191, 36, 0.85);
+                box-shadow: 0 0 0 3px rgba(253, 224, 71, 1), 0 0 16px rgba(251, 191, 36, 0.85);
             }
         }
 
@@ -97,7 +79,7 @@
 
         @keyframes popIn {
             0% {
-                transform: scale(0.82);
+                transform: scale(0.84);
                 opacity: 0;
             }
             100% {
@@ -110,13 +92,43 @@
             animation: popIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
 
-        .portrait-hand-tile {
-            width: min(calc((100vw - 34px) / 9), 50px);
-            aspect-ratio: 7 / 9.8;
+        @keyframes diceTumbleA {
+            0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+            25%  { transform: translate(-10px, -18px) rotate(110deg) scale(1.12); }
+            50%  { transform: translate(8px, -6px) rotate(230deg) scale(0.95); }
+            75%  { transform: translate(-4px, -14px) rotate(320deg) scale(1.06); }
+            100% { transform: translate(0, 0) rotate(360deg) scale(1); }
         }
 
-        .desktop-hand-tile {
-            width: clamp(32px, min(4.6vw, 8vh), 60px);
+        @keyframes diceTumbleB {
+            0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+            25%  { transform: translate(12px, -22px) rotate(-125deg) scale(1.1); }
+            50%  { transform: translate(-6px, -4px) rotate(-245deg) scale(0.96); }
+            75%  { transform: translate(6px, -12px) rotate(-330deg) scale(1.05); }
+            100% { transform: translate(0, 0) rotate(-360deg) scale(1); }
+        }
+
+        @keyframes diceTumbleC {
+            0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+            30%  { transform: translate(5px, -20px) rotate(145deg) scale(1.14); }
+            60%  { transform: translate(-9px, -5px) rotate(270deg) scale(0.94); }
+            100% { transform: translate(0, 0) rotate(360deg) scale(1); }
+        }
+
+        .dice-rolling-0 { animation: diceTumbleA 0.34s linear infinite; }
+        .dice-rolling-1 { animation: diceTumbleB 0.30s linear infinite; }
+        .dice-rolling-2 { animation: diceTumbleC 0.38s linear infinite; }
+
+        @keyframes diceLand {
+            0%   { transform: translateY(-12px) scale(1.15); }
+            60%  { transform: translateY(2px) scale(0.96); }
+            100% { transform: translateY(0) scale(1); }
+        }
+
+        .dice-landed { animation: diceLand 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+        .portrait-hand-tile {
+            width: min(calc((100vw - 40px) / 9), 48px);
             aspect-ratio: 7 / 9.8;
         }
     </style>
@@ -131,6 +143,26 @@
         // --- Constants & Utils ---
 
         const BASE_URL = "https://upload.wikimedia.org/wikipedia/commons/";
+
+        const BASE_SCORE = 300;
+        const TAI_SCORE = 100;
+        const INITIAL_MONEY = 10000;
+        const DEAD_WALL_TILES = 16; // 鐵八墩（最後 8 墩共 16 張不抓，觸及即流局）
+
+        const WINDS = ['東', '南', '西', '北'];
+        const PLAYER_NAMES = ['玩家', '電腦(右)', '電腦(上)', '電腦(左)'];
+
+        // Clockwise ring start stack index for each physical wall (18 stacks per wall, 72 stacks total)
+        // Wall 0 (Bottom): stacks 0..17 (right -> left)
+        // Wall 3 (Left):   stacks 18..35 (bottom -> top)
+        // Wall 2 (Top):    stacks 36..53 (left -> right)
+        // Wall 1 (Right):  stacks 54..71 (top -> bottom)
+        const WALL_RING_START = {
+            0: 0,
+            3: 18,
+            2: 36,
+            1: 54
+        };
 
         const TILE_ASSETS = {
             // Winds (東南西北)
@@ -196,9 +228,6 @@
             s1: '春', s2: '夏', s3: '秋', s4: '冬'
         };
 
-        const SEAT_WINDS = ['東', '南', '西', '北'];
-        const SEAT_ROLES = ['自家', '下家', '對家', '上家'];
-
         const getTileImage = (key) => {
             const path = TILE_ASSETS[key];
             if (!path) return null;
@@ -207,39 +236,427 @@
 
         const getTileLabel = (key) => TILE_LABELS[key] || key;
 
-        // --- Game Logic Helper Functions (Ported from Python) ---
+        const formatMoney = (val) => `$${val.toLocaleString('en-US')}`;
+
+        const getSeatWind = (playerIdx, bankerIdx) => WINDS[(playerIdx - bankerIdx + 4) % 4];
+
+        const getRoundLabel = (roundWind, dealerCount, lianZhuang) => {
+            const base = `${WINDS[roundWind % 4]}風${WINDS[dealerCount % 4]}局`;
+            return lianZhuang > 0 ? `${base} · 連${lianZhuang}拉${lianZhuang}` : base;
+        };
+
+        const isFlowerTile = (tile) => !!(tile && (tile.key.startsWith('f') || tile.key.startsWith('s')));
+
+        // --- Audio & 4-Player Voice Engine (2 Male, 2 Female) ---
+        // Seat 0 (玩家):   Female 1 (清亮女聲)
+        // Seat 1 (電腦右): Male 1   (沉穩男聲)
+        // Seat 2 (電腦上): Female 2 (溫柔女聲)
+        // Seat 3 (電腦左): Male 2   (低沉男聲)
+
+        const PLAYER_VOICE_PROFILES = [
+            { gender: 'female', pitch: 1.26, rate: 1.04, slot: 0 },
+            { gender: 'male',   pitch: 0.76, rate: 1.00, slot: 0 },
+            { gender: 'female', pitch: 1.08, rate: 0.96, slot: 1 },
+            { gender: 'male',   pitch: 0.64, rate: 1.05, slot: 1 }
+        ];
+
+        const SoundEngine = (() => {
+            let ctx = null;
+            let enabled = true;
+            let cachedMaleVoices = [];
+            let cachedFemaleVoices = [];
+            let cachedAllZhVoices = [];
+
+            const getCtx = () => {
+                if (typeof window === 'undefined') return null;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return null;
+                if (!ctx) ctx = new AudioCtx();
+                if (ctx.state === 'suspended') {
+                    ctx.resume().catch(() => {});
+                }
+                return ctx;
+            };
+
+            const loadVoices = () => {
+                if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+                const voices = window.speechSynthesis.getVoices() || [];
+                const zhVoices = voices.filter(v =>
+                    /^zh/i.test(v.lang) || /chinese|mandarin|國語|中文|臺灣|台灣/i.test(v.name)
+                );
+                // Prefer zh-TW first
+                zhVoices.sort((a, b) => {
+                    const aTw = /tw|hant/i.test(a.lang) ? 0 : 1;
+                    const bTw = /tw|hant/i.test(b.lang) ? 0 : 1;
+                    return aTw - bTw;
+                });
+
+                const maleRegex = /(yunjhe|yunjian|yunxi|yunyang|yunfeng|yunhao|kangkang|danny|eddy|reed|rocko|grandpa|male|男)/i;
+                const femaleRegex = /(hsiaochen|hsiaoyu|meijia|mei-jia|美佳|tingting|ting-ting|yaoyao|huihui|zhiyu|sinji|sin-ji|lili|shelley|sandy|flo|grandma|female|女|google 國語)/i;
+
+                cachedAllZhVoices = zhVoices;
+                cachedMaleVoices = zhVoices.filter(v => maleRegex.test(v.name));
+                cachedFemaleVoices = zhVoices.filter(v => femaleRegex.test(v.name) && !maleRegex.test(v.name));
+            };
+
+            if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                loadVoices();
+                window.speechSynthesis.onvoiceschanged = loadVoices;
+            }
+
+            const unlock = () => {
+                getCtx();
+                loadVoices();
+            };
+
+            const setEnabled = (flag) => {
+                enabled = !!flag;
+                if (!enabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+            };
+
+            // Realistic Mahjong tile hitting felt-covered wooden table ("啪！")
+            const playTileClack = (intensity = 1.0) => {
+                if (!enabled) return;
+                const c = getCtx();
+                if (!c) return;
+
+                const now = c.currentTime;
+                const jitter = 0.94 + Math.random() * 0.12;
+
+                // 1. Crisp hard tile click (bandpass noise burst)
+                const bufLen = Math.floor(c.sampleRate * 0.032);
+                const noiseBuf = c.createBuffer(1, bufLen, c.sampleRate);
+                const data = noiseBuf.getChannelData(0);
+                for (let i = 0; i < bufLen; i++) {
+                    const env = Math.exp(-i / (c.sampleRate * 0.0045));
+                    data[i] = (Math.random() * 2 - 1) * env;
+                }
+
+                const noise = c.createBufferSource();
+                noise.buffer = noiseBuf;
+
+                const bp = c.createBiquadFilter();
+                bp.type = 'bandpass';
+                bp.frequency.setValueAtTime(2800 * jitter, now);
+                bp.Q.setValueAtTime(2.4, now);
+
+                const clickGain = c.createGain();
+                clickGain.gain.setValueAtTime(0.65 * intensity, now);
+                clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+
+                noise.connect(bp);
+                bp.connect(clickGain);
+                clickGain.connect(c.destination);
+                noise.start(now);
+
+                // 2. Acrylic/bone resonant clack overtone
+                const oscHi = c.createOscillator();
+                oscHi.type = 'triangle';
+                oscHi.frequency.setValueAtTime(1850 * jitter, now);
+                oscHi.frequency.exponentialRampToValueAtTime(760 * jitter, now + 0.022);
+
+                const hiGain = c.createGain();
+                hiGain.gain.setValueAtTime(0.28 * intensity, now);
+                hiGain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+
+                oscHi.connect(hiGain);
+                hiGain.connect(c.destination);
+                oscHi.start(now);
+                oscHi.stop(now + 0.026);
+
+                // 3. Warm wooden tabletop body thud
+                const oscLo = c.createOscillator();
+                oscLo.type = 'sine';
+                oscLo.frequency.setValueAtTime(195 * jitter, now);
+                oscLo.frequency.exponentialRampToValueAtTime(68, now + 0.048);
+
+                const loGain = c.createGain();
+                loGain.gain.setValueAtTime(0.42 * intensity, now);
+                loGain.gain.exponentialRampToValueAtTime(0.001, now + 0.052);
+
+                oscLo.connect(loGain);
+                loGain.connect(c.destination);
+                oscLo.start(now);
+                oscLo.stop(now + 0.055);
+            };
+
+            // Subtle crisp tap when selecting a tile on mobile
+            const playTileSelect = () => {
+                if (!enabled) return;
+                const c = getCtx();
+                if (!c) return;
+                const now = c.currentTime;
+                const osc = c.createOscillator();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1500, now);
+                osc.frequency.exponentialRampToValueAtTime(980, now + 0.018);
+
+                const g = c.createGain();
+                g.gain.setValueAtTime(0.12, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
+
+                osc.connect(g);
+                g.connect(c.destination);
+                osc.start(now);
+                osc.stop(now + 0.022);
+            };
+
+            // Cascading ivory dice rattle on table
+            const playDiceRoll = () => {
+                if (!enabled) return;
+                const c = getCtx();
+                if (!c) return;
+                const hitTimes = [0, 0.09, 0.17, 0.27, 0.38, 0.52, 0.68, 0.88];
+                hitTimes.forEach((dt, idx) => {
+                    setTimeout(() => {
+                        if (!enabled) return;
+                        const cc = getCtx();
+                        if (!cc) return;
+                        const now = cc.currentTime;
+                        const freq = 2200 + Math.random() * 900 - idx * 80;
+                        const osc = cc.createOscillator();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now);
+                        osc.frequency.exponentialRampToValueAtTime(600, now + 0.025);
+
+                        const g = cc.createGain();
+                        const vol = Math.max(0.08, 0.24 - idx * 0.018);
+                        g.gain.setValueAtTime(vol, now);
+                        g.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+
+                        osc.connect(g);
+                        g.connect(cc.destination);
+                        osc.start(now);
+                        osc.stop(now + 0.03);
+                    }, dt * 1000);
+                });
+            };
+
+            // Celebratory chime on Hu (胡牌)
+            const playWinChime = () => {
+                if (!enabled) return;
+                const c = getCtx();
+                if (!c) return;
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                notes.forEach((freq, i) => {
+                    const start = c.currentTime + i * 0.075;
+                    const osc = c.createOscillator();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, start);
+
+                    const g = c.createGain();
+                    g.gain.setValueAtTime(0.18, start);
+                    g.gain.exponentialRampToValueAtTime(0.001, start + 0.32);
+
+                    osc.connect(g);
+                    g.connect(c.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.34);
+                });
+            };
+
+            // Spoken call for 吃 / 碰 / 槓 / 胡 using 2 Male + 2 Female profiles
+            const speakAction = (playerIdx, actionType, isSelfDraw = false) => {
+                if (!enabled) return;
+                playTileClack(actionType === 'HU' ? 1.35 : 1.15);
+                if (actionType === 'HU') playWinChime();
+
+                if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+                if (cachedAllZhVoices.length === 0) loadVoices();
+
+                const textMap = {
+                    CHI: '吃！',
+                    PON: '碰！',
+                    KONG: '槓！',
+                    HU: isSelfDraw ? '自摸！胡了！' : '胡！'
+                };
+                const phrase = textMap[actionType];
+                if (!phrase) return;
+
+                const profile = PLAYER_VOICE_PROFILES[playerIdx % 4] || PLAYER_VOICE_PROFILES[0];
+                const utter = new SpeechSynthesisUtterance(phrase);
+                utter.lang = 'zh-TW';
+                utter.pitch = profile.pitch;
+                utter.rate = profile.rate;
+                utter.volume = 1.0;
+
+                // Pick matching gender Chinese voice when available
+                const pool = profile.gender === 'male' ? cachedMaleVoices : cachedFemaleVoices;
+                if (pool.length > 0) {
+                    utter.voice = pool[profile.slot % pool.length];
+                    // When using a genuine male voice, moderate pitch slightly so it sounds natural yet distinct
+                    if (profile.gender === 'male') {
+                        utter.pitch = profile.slot === 0 ? 0.96 : 0.84;
+                    } else {
+                        utter.pitch = profile.slot === 0 ? 1.14 : 1.00;
+                    }
+                } else if (cachedAllZhVoices.length > 0) {
+                    utter.voice = cachedAllZhVoices[playerIdx % cachedAllZhVoices.length];
+                }
+
+                try {
+                    window.speechSynthesis.cancel();
+                    window.speechSynthesis.speak(utter);
+                } catch (e) {
+                    // Ignore speech synthesis errors on restricted platforms
+                }
+            };
+
+            return {
+                unlock,
+                setEnabled,
+                playTileClack,
+                playTileSelect,
+                playDiceRoll,
+                speakAction
+            };
+        })();
+
+        // --- Wall (牌山) Engine (144 tiles = 4 walls × 18 stacks × 2 layers) ---
 
         function generateDeck() {
             let deck = [];
             let idCounter = 0;
-            // Suits
             ['b', 'c', 'd'].forEach(suit => {
                 for (let i = 1; i <= 9; i++) {
                     for (let k = 0; k < 4; k++) deck.push({ key: `${suit}${i}`, uid: idCounter++ });
                 }
             });
-            // Winds
             for (let i = 1; i <= 4; i++) {
                 for (let k = 0; k < 4; k++) deck.push({ key: `w${i}`, uid: idCounter++ });
             }
-            // Honors (Dragons) - h5, h6, h7
             ['h5', 'h6', 'h7'].forEach(h => {
                 for (let k = 0; k < 4; k++) deck.push({ key: h, uid: idCounter++ });
             });
-
-            // Flowers & Seasons
             for (let i = 1; i <= 4; i++) {
                 deck.push({ key: `f${i}`, uid: idCounter++, isFlower: true });
                 deck.push({ key: `s${i}`, uid: idCounter++, isFlower: true });
             }
-
-            // Shuffle
             for (let i = deck.length - 1; i > 0; i--) {
                 const j = Math.floor(Math.random() * (i + 1));
                 [deck[i], deck[j]] = [deck[j], deck[i]];
             }
             return deck;
         }
+
+        function createWall(bankerIdx, dice) {
+            const deck = generateDeck(); // 144 tiles
+            const diceSum = dice[0] + dice[1] + dice[2];
+            // Counter-clockwise counting from banker: 1=banker, 2=right, 3=top, 4=left, 5=banker...
+            const openWallIdx = (bankerIdx + (diceSum - 1)) % 4;
+            // On openWallIdx, leave diceSum stacks on the tail side and break clockwise at breakStack
+            const breakStack = (WALL_RING_START[openWallIdx] + diceSum) % 72;
+            const headStartIdx = breakStack * 2;
+
+            // Build tail draw index sequence: counter-clockwise stack by stack behind breakStack, top (even) then bottom (odd)
+            const tailOrder = [];
+            for (let step = 1; step <= 72; step++) {
+                const s = (breakStack - step + 72) % 72;
+                tailOrder.push(s * 2);     // top tile of tail stack
+                tailOrder.push(s * 2 + 1); // bottom tile of tail stack
+            }
+
+            const slots = deck.map(tile => ({ tile, taken: false, takenFrom: null }));
+
+            return {
+                slots,
+                openWallIdx,
+                breakStack,
+                diceSum,
+                headPtr: headStartIdx,
+                headTaken: 0,
+                tailOrder,
+                tailCursor: 0,
+                tailTaken: 0,
+                remaining: 144,
+                lastDrawSource: null, // 'HEAD' | 'TAIL'
+                lastDrawInfo: null    // { actor, reason, source }
+            };
+        }
+
+        function cloneWall(wall) {
+            return {
+                ...wall,
+                slots: wall.slots.map(s => ({ ...s }))
+            };
+        }
+
+        function drawFromWallHead(wall, actor = '', reason = '抓牌') {
+            if (wall.remaining <= 0) return null;
+            let tries = 0;
+            while (tries < 144) {
+                const idx = (wall.headPtr + tries) % 144;
+                if (!wall.slots[idx].taken) {
+                    wall.slots[idx].taken = true;
+                    wall.slots[idx].takenFrom = 'HEAD';
+                    wall.headPtr = (idx + 1) % 144;
+                    wall.headTaken += 1;
+                    wall.remaining -= 1;
+                    wall.lastDrawSource = 'HEAD';
+                    if (actor) wall.lastDrawInfo = { actor, reason, source: 'HEAD' };
+                    return wall.slots[idx].tile;
+                }
+                tries++;
+            }
+            return null;
+        }
+
+        function drawFromWallTail(wall, actor = '', reason = '尾端補牌') {
+            if (wall.remaining <= 0) return null;
+            while (wall.tailCursor < wall.tailOrder.length) {
+                const idx = wall.tailOrder[wall.tailCursor];
+                wall.tailCursor += 1;
+                if (!wall.slots[idx].taken) {
+                    wall.slots[idx].taken = true;
+                    wall.slots[idx].takenFrom = 'TAIL';
+                    wall.tailTaken += 1;
+                    wall.remaining -= 1;
+                    wall.lastDrawSource = 'TAIL';
+                    if (actor) wall.lastDrawInfo = { actor, reason, source: 'TAIL' };
+                    return wall.slots[idx].tile;
+                }
+            }
+            return null;
+        }
+
+        function getNextHeadStack(wall) {
+            if (!wall || wall.remaining <= 0) return -1;
+            for (let t = 0; t < 144; t++) {
+                const idx = (wall.headPtr + t) % 144;
+                if (!wall.slots[idx].taken) return Math.floor(idx / 2);
+            }
+            return -1;
+        }
+
+        function getNextTailStack(wall) {
+            if (!wall || wall.remaining <= 0) return -1;
+            for (let c = wall.tailCursor; c < wall.tailOrder.length; c++) {
+                const idx = wall.tailOrder[c];
+                if (!wall.slots[idx].taken) return Math.floor(idx / 2);
+            }
+            return -1;
+        }
+
+        function getPlayableRemaining(wall) {
+            if (!wall) return 0;
+            return Math.max(0, wall.remaining - DEAD_WALL_TILES);
+        }
+
+        function getDeadWallSlotSet(wall) {
+            const set = new Set();
+            if (!wall || wall.remaining <= 0) return set;
+            for (let c = wall.tailCursor; c < wall.tailOrder.length && set.size < DEAD_WALL_TILES; c++) {
+                const idx = wall.tailOrder[c];
+                if (!wall.slots[idx].taken) {
+                    set.add(idx);
+                }
+            }
+            return set;
+        }
+
+        // --- Game Logic Helper Functions ---
 
         function countTiles(keys) {
             const counts = {};
@@ -253,7 +670,6 @@
             const tiles = [...tileKeys].sort();
             const counts = countTiles(tiles);
 
-            // Pair Logic
             if (tiles.length % 3 === 2) {
                 for (let k in counts) {
                     if (counts[k] >= 2) {
@@ -265,17 +681,14 @@
                 return false;
             }
 
-            // Sets Logic
             const first = tiles[0];
 
-            // Triplet
             if (counts[first] >= 3) {
                 let newTiles = [...tiles];
                 for (let i = 0; i < 3; i++) newTiles.splice(newTiles.indexOf(first), 1);
                 if (checkRegularWin(newTiles)) return true;
             }
 
-            // Sequence (only for suit tiles)
             if (['b', 'c', 'd'].includes(first[0])) {
                 const n = parseInt(first.substring(1));
                 const t2 = first[0] + (n + 1);
@@ -295,21 +708,17 @@
 
         function getChiOptions(hand, tile) {
             if (!['b', 'c', 'd'].includes(tile.key[0])) return [];
-
             const suit = tile.key[0];
             const n = parseInt(tile.key.substring(1));
             const handKeys = hand.map(t => t.key);
             const options = [];
 
-            // n-2, n-1
             if (handKeys.includes(`${suit}${n - 2}`) && handKeys.includes(`${suit}${n - 1}`)) {
                 options.push([`${suit}${n - 2}`, `${suit}${n - 1}`]);
             }
-            // n-1, n+1
             if (handKeys.includes(`${suit}${n - 1}`) && handKeys.includes(`${suit}${n + 1}`)) {
                 options.push([`${suit}${n - 1}`, `${suit}${n + 1}`]);
             }
-            // n+1, n+2
             if (handKeys.includes(`${suit}${n + 1}`) && handKeys.includes(`${suit}${n + 2}`)) {
                 options.push([`${suit}${n + 1}`, `${suit}${n + 2}`]);
             }
@@ -321,14 +730,12 @@
             const handKeys = hand.map(t => t.key);
 
             if (isSelfDraw) {
-                // An-Gang: 4 in hand
                 const counts = countTiles(handKeys);
                 for (let k in counts) {
                     if (counts[k] === 4) {
                         options.push({ type: 'KONG', kongType: 'AN_GANG', tiles: [k] });
                     }
                 }
-                // Bu-Gang: Pon in openSets + 1 in hand
                 if (tile) {
                     openSets.forEach(set => {
                         if (set.length === 3 && set[0].key === set[1].key && set[0].key === tile.key) {
@@ -342,13 +749,10 @@
                         }
                     });
                 }
-            } else {
-                // Ming-Gang: 3 in hand + discard
-                if (tile) {
-                    const count = handKeys.filter(k => k === tile.key).length;
-                    if (count === 3) {
-                        options.push({ type: 'KONG', kongType: 'MING_GANG', targetTile: tile });
-                    }
+            } else if (tile) {
+                const count = handKeys.filter(k => k === tile.key).length;
+                if (count === 3) {
+                    options.push({ type: 'KONG', kongType: 'MING_GANG', targetTile: tile });
                 }
             }
             return options;
@@ -361,7 +765,6 @@
             const first = currentTiles[0];
             const counts = countTiles(currentTiles);
 
-            // Triplet
             if (counts[first] >= 3) {
                 const nextTiles = [...currentTiles];
                 for (let i = 0; i < 3; i++) nextTiles.splice(nextTiles.indexOf(first), 1);
@@ -371,7 +774,6 @@
                 }
             }
 
-            // Sequence
             if (['b', 'c', 'd'].includes(first[0])) {
                 const n = parseInt(first.substring(1));
                 const t2 = first[0] + (n + 1);
@@ -396,7 +798,6 @@
             const results = [];
             const tiles = [...tilesKeyList].sort();
             const counts = countTiles(tiles);
-
             const possiblePairs = Object.keys(counts).filter(k => counts[k] >= 2);
 
             for (const pairTile of possiblePairs) {
@@ -412,7 +813,44 @@
             return results;
         }
 
-        function calculateTai(handTiles, openSets, winTile, isSelfDraw, windRound, playerIdx, bankerIdx, lianZhuang, flowers) {
+        function calculateFlowerTai(flowers, seatWindVal) {
+            const keys = flowers.map(f => f.key);
+            const reasons = [];
+            let tai = 0;
+
+            const hasAllSeasons = ['s1', 's2', 's3', 's4'].every(k => keys.includes(k));
+            const hasAllPlants = ['f1', 'f2', 'f3', 'f4'].every(k => keys.includes(k));
+
+            if (hasAllSeasons && hasAllPlants) {
+                tai += 8;
+                reasons.push("八仙過海 8台");
+                return { tai, reasons };
+            }
+
+            const seatNum = seatWindVal + 1;
+            const seatSeasonKey = `s${seatNum}`;
+            const seatPlantKey = `f${seatNum}`;
+
+            if (hasAllSeasons) {
+                tai += 2;
+                reasons.push("花槓(春夏秋冬) 2台");
+            } else if (keys.includes(seatSeasonKey)) {
+                tai += 1;
+                reasons.push(`正花(${getTileLabel(seatSeasonKey)}) 1台`);
+            }
+
+            if (hasAllPlants) {
+                tai += 2;
+                reasons.push("花槓(梅蘭竹菊) 2台");
+            } else if (keys.includes(seatPlantKey)) {
+                tai += 1;
+                reasons.push(`正花(${getTileLabel(seatPlantKey)}) 1台`);
+            }
+
+            return { tai, reasons };
+        }
+
+        function calculateTai(handTiles, openSets, winTile, isSelfDraw, windRound, playerIdx, bankerIdx, lianZhuang, flowers, lastDrawSource = 'HEAD', isLastPlayableTile = false) {
             const concealedKeys = handTiles.map(t => t.key);
             let allConcealed = [...concealedKeys];
             if (!isSelfDraw && winTile) {
@@ -423,17 +861,23 @@
             openSets.forEach(set => set.forEach(t => allTilesKeys.push(t.key)));
 
             const solutions = solveHand(allConcealed);
-            if (solutions.length === 0) return { total: 1, reasons: ["底台 1台"] };
+            const seatWindVal = (playerIdx - bankerIdx + 4) % 4;
+            const flowerResult = calculateFlowerTai(flowers, seatWindVal);
+
+            if (solutions.length === 0) {
+                const total = Math.max(1, flowerResult.tai);
+                const reasons = flowerResult.reasons.length > 0 ? flowerResult.reasons : ["底台 1台"];
+                return { total, reasons };
+            }
 
             let maxTai = -1;
             let maxReasons = [];
 
             const isBanker = (playerIdx === bankerIdx);
-            const seatWindVal = (playerIdx - bankerIdx + 4) % 4;
             const seatWindKey = `w${seatWindVal + 1}`;
-            const roundWindKey = `w${windRound + 1}`;
+            const roundWindKey = `w${(windRound % 4) + 1}`;
 
-            for (const { sets, pair } of solutions) {
+            for (const { sets } of solutions) {
                 let tai = 0;
                 let reasons = [];
 
@@ -441,16 +885,26 @@
                 if (isBanker && lianZhuang > 0) {
                     const t = 2 * lianZhuang;
                     tai += t;
-                    reasons.push(`連莊 ${t}台`);
+                    reasons.push(`連${lianZhuang}拉${lianZhuang} ${t}台`);
                 }
-                if (isSelfDraw) { tai += 1; reasons.push("自摸 1台"); }
+                if (isSelfDraw) {
+                    tai += 1;
+                    reasons.push("自摸 1台");
+                    if (lastDrawSource === 'TAIL') {
+                        tai += 1;
+                        reasons.push("嶺上開花 1台");
+                    }
+                    if (isLastPlayableTile) {
+                        tai += 1;
+                        reasons.push("海底撈月 1台");
+                    }
+                }
 
-                let ft = 0;
-                flowers.forEach(f => {
-                    const num = parseInt(f.key[1]);
-                    if (num === seatWindVal + 1) ft++;
-                });
-                if (ft > 0) { tai += ft; reasons.push(`花牌 ${ft}台`); }
+                // Flower Tai (正花 / 花槓 / 八仙過海)
+                if (flowerResult.tai > 0) {
+                    tai += flowerResult.tai;
+                    reasons.push(...flowerResult.reasons);
+                }
 
                 const triplets = sets.filter(s => s.type === 'trip').map(s => s.key);
                 openSets.forEach(set => {
@@ -465,8 +919,8 @@
                 if (tripCounts['h6']) { tai += 1; reasons.push("發財 1台"); }
                 if (tripCounts['h7']) { tai += 1; reasons.push("白板 1台"); }
 
-                if (tripCounts[roundWindKey]) { tai += 1; reasons.push("圈風 1台"); }
-                if (tripCounts[seatWindKey]) { tai += 1; reasons.push("門風 1台"); }
+                if (tripCounts[roundWindKey]) { tai += 1; reasons.push(`圈風(${WINDS[windRound % 4]}) 1台`); }
+                if (tripCounts[seatWindKey]) { tai += 1; reasons.push(`門風(${WINDS[seatWindVal]}) 1台`); }
 
                 const suits = new Set(allTilesKeys.map(k => k[0]));
                 const mainSuits = new Set([...suits].filter(s => ['b', 'c', 'd'].includes(s)));
@@ -526,18 +980,36 @@
             return { total: maxTai, reasons: maxReasons };
         }
 
-        // --- Responsive Viewport Hook ---
+        function settleMoney(currentMoney, winnerIdx, isSelfDraw, loserIdx, totalTai, bankerIdx, lianZhuang) {
+            const deltas = [0, 0, 0, 0];
+            const extraBankerTai = 1 + 2 * lianZhuang;
 
-        function useViewport() {
-            const [size, setSize] = useState({
-                width: window.innerWidth,
-                height: window.innerHeight
-            });
+            if (isSelfDraw) {
+                for (let i = 0; i < 4; i++) {
+                    if (i === winnerIdx) continue;
+                    const extra = (i === bankerIdx && winnerIdx !== bankerIdx) ? extraBankerTai : 0;
+                    const pay = BASE_SCORE + (totalTai + extra) * TAI_SCORE;
+                    deltas[i] -= pay;
+                    deltas[winnerIdx] += pay;
+                }
+            } else if (loserIdx >= 0 && loserIdx !== winnerIdx) {
+                const extra = (loserIdx === bankerIdx && winnerIdx !== bankerIdx) ? extraBankerTai : 0;
+                const pay = BASE_SCORE + (totalTai + extra) * TAI_SCORE;
+                deltas[loserIdx] -= pay;
+                deltas[winnerIdx] += pay;
+            }
+
+            const nextMoney = currentMoney.map((m, i) => m + deltas[i]);
+            return { nextMoney, deltas };
+        }
+
+        // --- Orientation Hook ---
+
+        function useIsPortrait() {
+            const [isPortrait, setIsPortrait] = useState(() => window.innerHeight > window.innerWidth);
 
             useEffect(() => {
-                const onResize = () => {
-                    setSize({ width: window.innerWidth, height: window.innerHeight });
-                };
+                const onResize = () => setIsPortrait(window.innerHeight > window.innerWidth);
                 window.addEventListener('resize', onResize);
                 window.addEventListener('orientationchange', onResize);
                 return () => {
@@ -546,257 +1018,838 @@
                 };
             }, []);
 
-            const isPortrait = size.height > size.width || size.width < 768;
-            return { ...size, isPortrait };
+            return isPortrait;
         }
 
-        // --- UI Components ---
+        // =====================================================================
+        // --- 3D DICE ANIMATION COMPONENT ---
+        // =====================================================================
 
-        const TileImage = ({ tileKey, hidden = false, className = "" }) => {
-            const [imgFailed, setImgFailed] = useState(false);
-            const url = hidden ? getTileImage('hide') : getTileImage(tileKey);
-
-            if (!url || imgFailed) {
-                if (hidden) {
-                    return (
-                        <div className={`w-full h-full rounded-[4px] bg-gradient-to-b from-emerald-600 to-emerald-800 border border-emerald-300/40 shadow-inner ${className}`} />
-                    );
-                }
-                return (
-                    <div className={`w-full h-full rounded-[4px] bg-[#faf7ee] border border-stone-300 flex items-center justify-center text-[10px] font-bold text-stone-800 leading-tight text-center px-0.5 ${className}`}>
-                        {getTileLabel(tileKey)}
-                    </div>
-                );
-            }
-
-            return (
-                <img
-                    src={url}
-                    alt={hidden ? "牌背" : getTileLabel(tileKey)}
-                    onError={() => setImgFailed(true)}
-                    className={`w-full h-full object-contain drop-shadow-[0_2px_2px_rgba(0,0,0,0.4)] select-none pointer-events-none ${className}`}
-                    draggable={false}
-                />
-            );
+        const PIP_POSITIONS = {
+            1: [[50, 50]],
+            2: [[26, 26], [74, 74]],
+            3: [[25, 25], [50, 50], [75, 75]],
+            4: [[26, 26], [74, 26], [26, 74], [74, 74]],
+            5: [[25, 25], [75, 25], [50, 50], [25, 75], [75, 75]],
+            6: [[26, 22], [74, 22], [26, 50], [74, 50], [26, 78], [74, 78]]
         };
 
-        const MiniTile = ({ tile, hidden = false, className = "w-[22px] h-[30px]" }) => (
-            <div className={`relative shrink-0 flex items-center justify-center ${className}`}>
-                <TileImage tileKey={tile?.key} hidden={hidden} />
-            </div>
-        );
-
-        const HandTile = ({
-            tile,
-            onClick,
-            selected = false,
-            isNew = false,
-            interactive = false,
-            sizeClass = "portrait-hand-tile"
-        }) => {
-            return (
-                <button
-                    type="button"
-                    onClick={interactive ? () => onClick && onClick(tile) : undefined}
-                    disabled={!interactive}
-                    aria-label={getTileLabel(tile.key)}
-                    aria-pressed={selected}
-                    className={`
-                        ${sizeClass}
-                        relative shrink-0 flex items-center justify-center rounded-[6px]
-                        transition-all duration-150 ease-out touch-target select-none p-0 border-0 bg-transparent
-                        ${interactive ? 'cursor-pointer active:scale-95' : 'cursor-default'}
-                        ${selected
-                            ? '-translate-y-2.5 z-20 drop-shadow-[0_0_10px_rgba(251,191,36,0.95)]'
-                            : interactive ? 'hover:-translate-y-1' : ''}
-                    `}
-                >
-                    <TileImage tileKey={tile.key} />
-                    {isNew && (
-                        <span className="absolute -top-1.5 -right-1 px-1 py-[1px] rounded-full bg-amber-400 text-[#1b1404] text-[9px] font-black leading-none shadow-md z-10 pointer-events-none">
-                            新
-                        </span>
-                    )}
-                    {selected && (
-                        <span className="absolute inset-0 rounded-[6px] ring-2 ring-amber-300 pointer-events-none" />
-                    )}
-                </button>
-            );
-        };
-
-        // --- Portrait Mode Components ---
-
-        const PortraitOpponentCard = ({ player, seatIdx, isTurn, compact = false }) => {
-            const seatWind = SEAT_WINDS[seatIdx];
-            const seatRole = SEAT_ROLES[seatIdx];
-            const hasExposed = player.flowers.length > 0 || player.openSets.length > 0;
+        const MahjongDie = ({ value, rolling, index }) => {
+            const isRed = value === 1 || value === 4;
+            const pips = PIP_POSITIONS[value] || PIP_POSITIONS[1];
+            const pipSize = value === 1 ? 'w-3.5 h-3.5' : 'w-2.5 h-2.5';
 
             return (
                 <div
                     className={`
-                        rounded-xl px-2.5 py-1.5 border transition-all duration-200 backdrop-blur-sm
-                        ${isTurn
-                            ? 'bg-amber-950/45 border-amber-400/85 shadow-[0_0_14px_rgba(245,158,11,0.3)]'
-                            : 'bg-black/30 border-white/10'}
+                        w-14 h-14 sm:w-16 sm:h-16 rounded-2xl relative
+                        bg-gradient-to-br from-[#fffdf7] via-[#f8f3e3] to-[#dfd5be]
+                        border-2 border-[#c7ba9c]
+                        shadow-[0_6px_0_#a69878,0_10px_20px_rgba(0,0,0,0.45)]
+                        ${rolling ? `dice-rolling-${index}` : 'dice-landed'}
                     `}
                 >
-                    <div className="flex items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                            <span
-                                className={`
-                                    w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0
-                                    ${isTurn ? 'bg-amber-400 text-stone-950' : 'bg-white/15 text-emerald-100'}
-                                `}
-                            >
-                                {seatWind}
-                            </span>
-                            <span className="text-xs font-bold text-white truncate">
-                                {seatRole}
-                            </span>
-                            <span className="text-[10px] text-emerald-200/70 hidden xs:inline truncate">
-                                {player.name}
-                            </span>
-                            {player.actionStatus && (
-                                <span className="px-1.5 py-0.5 rounded bg-amber-400 text-stone-950 text-[10px] font-black leading-none animate-pop shrink-0">
-                                    {player.actionStatus}
-                                </span>
-                            )}
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                            {isTurn && (
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-                            )}
-                            <span className="text-[11px] font-semibold text-emerald-100/85 bg-white/10 px-1.5 py-0.5 rounded-md tabular-nums">
-                                {player.tiles.length}張
-                            </span>
-                        </div>
-                    </div>
+                    {pips.map(([x, y], i) => (
+                        <span
+                            key={i}
+                            style={{ left: `${x}%`, top: `${y}%` }}
+                            className={`
+                                absolute -translate-x-1/2 -translate-y-1/2 rounded-full
+                                ${pipSize}
+                                ${isRed ? 'bg-red-600 shadow-[inset_0_1px_2px_rgba(0,0,0,0.4)]' : 'bg-[#1b2b3a] shadow-[inset_0_1px_2px_rgba(0,0,0,0.5)]'}
+                            `}
+                        />
+                    ))}
+                </div>
+            );
+        };
 
-                    {hasExposed && (
-                        <div className="mt-1.5 flex items-center gap-1.5 overflow-x-auto thin-scroll pb-0.5">
-                            {player.flowers.length > 0 && (
-                                <div className="flex items-center gap-0.5 bg-amber-500/15 border border-amber-300/20 rounded-md px-1 py-0.5 shrink-0">
-                                    {player.flowers.map((t, i) => (
-                                        <MiniTile key={t.uid ?? i} tile={t} className={compact ? "w-[18px] h-[25px]" : "w-[21px] h-[29px]"} />
-                                    ))}
-                                </div>
-                            )}
-                            {player.openSets.map((set, si) => (
-                                <div key={si} className="flex items-center gap-[1px] bg-black/30 border border-white/10 rounded-md px-1 py-0.5 shrink-0">
-                                    {set.map((t, ti) => (
-                                        <MiniTile key={t.uid ?? ti} tile={t} className={compact ? "w-[18px] h-[25px]" : "w-[21px] h-[29px]"} />
-                                    ))}
-                                </div>
+        const DiceRollOverlay = ({ dice, rolling, bankerIdx, openWallIdx, roundLabel, onSkip }) => {
+            const [displayDice, setDisplayDice] = useState(dice);
+
+            useEffect(() => {
+                if (!rolling) {
+                    setDisplayDice(dice);
+                    return;
+                }
+                const interval = setInterval(() => {
+                    setDisplayDice([
+                        Math.floor(Math.random() * 6) + 1,
+                        Math.floor(Math.random() * 6) + 1,
+                        Math.floor(Math.random() * 6) + 1
+                    ]);
+                }, 75);
+                return () => clearInterval(interval);
+            }, [rolling, dice]);
+
+            const sum = dice[0] + dice[1] + dice[2];
+            const openPlayerName = PLAYER_NAMES[openWallIdx];
+            const openSeatWind = getSeatWind(openWallIdx, bankerIdx);
+
+            return (
+                <div
+                    onClick={!rolling ? onSkip : undefined}
+                    className="absolute inset-0 z-[80] bg-black/55 backdrop-blur-[2px] flex items-center justify-center p-4"
+                >
+                    <div className="bg-[#123826]/95 border-2 border-amber-400/75 rounded-3xl px-6 py-5 sm:px-8 sm:py-6 shadow-[0_18px_50px_rgba(0,0,0,0.65)] text-center max-w-sm w-full animate-pop">
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 border border-amber-300/40 text-amber-200 text-xs font-bold mb-3">
+                            <span>{roundLabel}</span>
+                            <span>·</span>
+                            <span>莊家：{PLAYER_NAMES[bankerIdx]}</span>
+                        </div>
+
+                        <div className="text-base sm:text-lg font-black text-white mb-5">
+                            {rolling ? '莊家擲骰開門中...' : `擲出 ${dice[0]} + ${dice[1]} + ${dice[2]} = ${sum} 點`}
+                        </div>
+
+                        <div className="flex items-center justify-center gap-4 sm:gap-5 mb-5 min-h-[76px]">
+                            {displayDice.map((val, idx) => (
+                                <MahjongDie key={idx} value={val} rolling={rolling} index={idx} />
                             ))}
                         </div>
+
+                        {rolling ? (
+                            <div className="text-xs text-emerald-200/70">決定開門方位與留墩數...</div>
+                        ) : (
+                            <div className="space-y-1.5 animate-pop">
+                                <div className="text-sm sm:text-base font-extrabold text-amber-300">
+                                    {openPlayerName}（{openSeatWind}家）開門 · 留 {sum} 墩
+                                </div>
+                                <div className="text-[11px] text-emerald-100/75">
+                                    順時針抓牌 · 補花與槓牌自尾端取牌 · 鐵八墩(16張)流局
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        // =====================================================================
+        // --- LANDSCAPE TILE WALL (牌山) COMPONENT ---
+        // =====================================================================
+
+        const WallStackCell = ({ topTaken, bottomTaken, topDead = false, bottomDead = false, isHorizontalWall, isNextHead, isNextTail }) => {
+            const count = (topTaken ? 0 : 1) + (bottomTaken ? 0 : 1);
+            const sizeCls = isHorizontalWall
+                ? 'w-[min(2.25vw,29px)] h-[min(3.3vh,27px)]'
+                : 'w-[min(2.45vw,31px)] h-[min(2.0vh,17px)]';
+
+            if (count === 0) {
+                return (
+                    <div
+                        className={`${sizeCls} rounded-[3px] border border-dashed border-white/15 bg-black/25 relative shrink-0`}
+                        title="已取牌"
+                    />
+                );
+            }
+
+            const isAnyDead = (!topTaken && topDead) || (!bottomTaken && bottomDead);
+            const bottomLayerBg = bottomDead
+                ? 'linear-gradient(180deg, #b83b32 0%, #87231c 58%, #f4eedc 60%, #dfd5bc 100%)'
+                : 'linear-gradient(180deg, #1b9659 0%, #167a47 58%, #f4eedc 60%, #dfd5bc 100%)';
+            const topLayerBg = topDead
+                ? 'linear-gradient(180deg, #d1483e 0%, #992921 68%, #fbf8ee 72%, #e8dfc7 100%)'
+                : 'linear-gradient(180deg, #27b86e 0%, #188c52 68%, #fbf8ee 72%, #e8dfc7 100%)';
+
+            return (
+                <div
+                    className={`${sizeCls} relative shrink-0 transition-all duration-200`}
+                    title={
+                        isNextHead ? '下一張抓牌（牌山首端）' :
+                        isNextTail ? '補花／補槓位置（牌山尾端 · 鐵八墩區）' :
+                        isAnyDead ? `鐵八墩保留牌（不可抓，剩 ${count} 張）` :
+                        `可抓牌墩（剩 ${count} 張）`
+                    }
+                >
+                    {/* Bottom layer tile (ivory body + jade or crimson-deadwall top rim) */}
+                    <div
+                        className={`
+                            absolute inset-x-0 bottom-0 rounded-[3px]
+                            border border-[#d8ceb5] shadow-[0_2px_3px_rgba(0,0,0,0.5)]
+                            ${isHorizontalWall ? 'h-[78%]' : 'h-[82%]'}
+                        `}
+                        style={{ background: bottomLayerBg }}
+                    />
+
+                    {/* Top layer tile (only rendered when 2 tiles remain -> unmistakable 2-tier 3D stack!) */}
+                    {count === 2 && (
+                        <div
+                            className={`
+                                absolute inset-x-0 top-0 rounded-[3px]
+                                border border-[#faf6ea] shadow-[0_2px_2px_rgba(0,0,0,0.45)]
+                                ${isHorizontalWall ? 'h-[72%]' : 'h-[74%]'}
+                            `}
+                            style={{ background: topLayerBg }}
+                        />
+                    )}
+
+                    {/* Active Head / Tail glow + live moving badge */}
+                    {isNextHead && (
+                        <>
+                            <span className="absolute -inset-[2px] rounded-[4px] ring-2 ring-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.9)] z-20 pointer-events-none" />
+                            <span className="absolute inset-0 flex items-center justify-center z-30 pointer-events-none">
+                                <span className="px-1 py-[0.5px] rounded bg-amber-400 text-stone-950 text-[9px] font-black leading-none shadow">
+                                    抓
+                                </span>
+                            </span>
+                        </>
+                    )}
+
+                    {isNextTail && !isNextHead && (
+                        <>
+                            <span className="absolute -inset-[2px] rounded-[4px] ring-2 ring-sky-300 shadow-[0_0_10px_rgba(56,189,248,0.9)] z-20 pointer-events-none" />
+                            <span className="absolute inset-0 flex items-center justify-center z-30 pointer-events-none">
+                                <span className="px-1 py-[0.5px] rounded bg-sky-400 text-stone-950 text-[9px] font-black leading-none shadow">
+                                    尾
+                                </span>
+                            </span>
+                        </>
+                    )}
+
+                    {/* Subtle "1" indicator when only 1 tile remains and not covered by head/tail badge */}
+                    {count === 1 && !isNextHead && !isNextTail && (
+                        <span className="absolute inset-0 flex items-center justify-center text-[9px] font-black text-amber-200 drop-shadow z-10 pointer-events-none">
+                            1
+                        </span>
                     )}
                 </div>
             );
         };
 
-        const DiscardPond = ({ discards, lastDiscard, lastDiscardPlayer, players, isPortrait }) => {
-            const scrollRef = useRef(null);
+        const WallStrip = ({ wall, wallIdx }) => {
+            if (!wall) return null;
+            const ringStart = WALL_RING_START[wallIdx];
+            const isHorizontalWall = wallIdx === 0 || wallIdx === 2;
+            const isOpenWall = wall.openWallIdx === wallIdx;
+            const playableRemaining = getPlayableRemaining(wall);
+            const nextHeadStack = playableRemaining > 0 ? getNextHeadStack(wall) : -1;
+            const nextTailStack = getNextTailStack(wall);
+            const deadWallSlots = getDeadWallSlotSet(wall);
 
+            // Count remaining tiles on this wall side
+            let wallRemaining = 0;
+            for (let i = 0; i < 18; i++) {
+                const s = ringStart + i;
+                if (!wall.slots[s * 2].taken) wallRemaining++;
+                if (!wall.slots[s * 2 + 1].taken) wallRemaining++;
+            }
+
+            // Display order matching physical clockwise coordinates
+            const localIndices = [];
+            if (wallIdx === 0 || wallIdx === 3) {
+                for (let i = 17; i >= 0; i--) localIndices.push(i);
+            } else {
+                for (let i = 0; i < 18; i++) localIndices.push(i);
+            }
+
+            // Exact visual break slot position on the opened wall (between tail stack diceSum-1 and head stack diceSum)
+            const breakLocalIdx = isOpenWall ? wall.diceSum : -1;
+
+            return (
+                <div className="relative flex items-center justify-center">
+                    {/* Open Wall Badge (開門標記) */}
+                    {isOpenWall && (
+                        <div
+                            className={`
+                                absolute z-30 px-2 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[10px] font-black shadow-lg whitespace-nowrap border border-amber-100 pointer-events-none
+                                ${wallIdx === 2 ? '-bottom-[20px] left-1/2 -translate-x-1/2' :
+                                  wallIdx === 0 ? '-top-[20px] left-1/2 -translate-x-1/2' :
+                                  '-top-[20px] left-1/2 -translate-x-1/2'}
+                            `}
+                        >
+                            開門 · 留{wall.diceSum}墩
+                        </div>
+                    )}
+
+                    <div
+                        className={`
+                            flex ${isHorizontalWall ? 'flex-row gap-[2px]' : 'flex-col gap-[2px]'}
+                            p-[4px] rounded-lg transition-colors
+                            ${isOpenWall ? 'bg-amber-400/15 ring-1 ring-amber-400/60' : 'bg-black/20 ring-1 ring-white/10'}
+                        `}
+                        title={`${PLAYER_NAMES[wallIdx]}牌山：剩餘 ${wallRemaining} / 36 張`}
+                    >
+                        {localIndices.map((localIdx) => {
+                            const ringStack = ringStart + localIdx;
+                            const topSlotIdx = ringStack * 2;
+                            const botSlotIdx = ringStack * 2 + 1;
+                            const topSlot = wall.slots[topSlotIdx];
+                            const botSlot = wall.slots[botSlotIdx];
+
+                            // Draw bright amber break divider line right where the wall was opened!
+                            const showDividerBefore =
+                                isOpenWall &&
+                                breakLocalIdx > 0 &&
+                                breakLocalIdx < 18 &&
+                                (
+                                    ((wallIdx === 2 || wallIdx === 1) && localIdx === breakLocalIdx) ||
+                                    ((wallIdx === 0 || wallIdx === 3) && localIdx === breakLocalIdx - 1)
+                                );
+
+                            return (
+                                <React.Fragment key={ringStack}>
+                                    {showDividerBefore && (
+                                        <div
+                                            className={`
+                                                shrink-0 bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.95)] rounded-full
+                                                ${isHorizontalWall ? 'w-[3px] my-[-2px]' : 'h-[3px] mx-[-2px]'}
+                                            `}
+                                            title="開門切口"
+                                        />
+                                    )}
+                                    <WallStackCell
+                                        topTaken={topSlot.taken}
+                                        bottomTaken={botSlot.taken}
+                                        topDead={deadWallSlots.has(topSlotIdx)}
+                                        bottomDead={deadWallSlots.has(botSlotIdx)}
+                                        isHorizontalWall={isHorizontalWall}
+                                        isNextHead={ringStack === nextHeadStack}
+                                        isNextTail={ringStack === nextTailStack}
+                                    />
+                                </React.Fragment>
+                            );
+                        })}
+                    </div>
+                </div>
+            );
+        };
+
+        // =====================================================================
+        // --- LANDSCAPE COMPONENTS (Classic Layout + Concentric 牌山 & Money) ---
+        // =====================================================================
+
+        const Tile = ({ tile, size = 'normal', hidden = false, onClick, selected, isHorizontal = false, highlight = false, isNew = false }) => {
+            const isSmall = size === 'small';
+            const isTiny = size === 'tiny';
+
+            let wClass, hClass;
+            if (isTiny) {
+                wClass = 'w-[min(4.2vh,2.5vw)]';
+                hClass = 'h-[min(6vh,3.5vw)]';
+            } else if (isSmall) {
+                wClass = isHorizontal ? 'w-[min(6.2vh,3.6vw)]' : 'w-[min(4.4vh,2.6vw)]';
+                hClass = isHorizontal ? 'h-[min(4.4vh,2.6vw)]' : 'h-[min(6.2vh,3.6vw)]';
+            } else {
+                wClass = isHorizontal ? 'w-[min(11.5vh,6vw)]' : 'w-[min(8.2vh,4.3vw)]';
+                hClass = isHorizontal ? 'h-[min(8.2vh,4.3vw)]' : 'h-[min(11.5vh,6vw)]';
+            }
+
+            const marginClass = isHorizontal ? '-my-[0.85vh]' : 'm-[0.15vh]';
+
+            if (hidden) {
+                const hideUrl = getTileImage('hide');
+                return (
+                    <div className={`${wClass} ${hClass} ${marginClass} shadow-sm transform transition-all shrink-0`}>
+                        <img
+                            src={hideUrl}
+                            alt="hidden"
+                            className={`w-full h-full object-contain ${isHorizontal ? 'rotate-90' : ''}`}
+                            draggable={false}
+                        />
+                    </div>
+                );
+            }
+
+            const imgUrl = getTileImage(tile.key);
+
+            return (
+                <div
+                    onClick={() => onClick && onClick(tile)}
+                    className={`
+                        ${wClass} ${hClass}
+                        ${marginClass}
+                        flex items-center justify-center shrink-0
+                        ${onClick ? 'cursor-pointer hover:-translate-y-1' : 'cursor-default'}
+                        select-none transition-transform relative rounded
+                        ${selected ? '-translate-y-2' : ''}
+                        ${highlight ? 'last-discard-glow bg-amber-300/20 z-10' : ''}
+                        ${isHorizontal ? 'p-0.5' : 'p-0'}
+                    `}
+                >
+                    {imgUrl ? (
+                        <img
+                            src={imgUrl}
+                            alt={getTileLabel(tile.key)}
+                            className={`w-full h-full object-contain drop-shadow-md ${isHorizontal ? 'rotate-90' : ''}`}
+                            draggable={false}
+                        />
+                    ) : (
+                        <span className="text-xs text-white">{getTileLabel(tile.key)}</span>
+                    )}
+                    {isNew && (
+                        <span className="absolute -top-[1.1vh] -right-[0.4vh] px-1 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[1.1vh] font-black leading-none shadow">
+                            新
+                        </span>
+                    )}
+                </div>
+            );
+        };
+
+        const LandscapePlayerBadge = ({ player, seatIdx, bankerIdx, isTurn, money, vertical = false }) => {
+            const seatWind = getSeatWind(seatIdx, bankerIdx);
+            const isBanker = seatIdx === bankerIdx;
+
+            return (
+                <div
+                    className={`
+                        rounded-full border shadow-md transition-all duration-200 whitespace-nowrap flex items-center justify-center gap-1.5
+                        ${vertical ? 'flex-col px-2.5 py-1.5 rounded-2xl gap-0.5' : 'px-3 py-1'}
+                        ${isTurn
+                            ? 'bg-yellow-600 border-yellow-300 text-white shadow-[0_0_14px_rgba(234,179,8,0.65)] scale-105'
+                            : 'bg-black/60 border-white/20 text-white/95'}
+                    `}
+                >
+                    <div className="flex items-center gap-1 text-xs font-bold">
+                        <span className={`px-1 py-[0.5px] rounded text-[10px] font-black ${isBanker ? 'bg-red-600 text-white' : 'bg-white/20 text-amber-200'}`}>
+                            {seatWind}{isBanker ? '·莊' : ''}
+                        </span>
+                        <span>{player.name}</span>
+                        {player.actionStatus && (
+                            <span className="text-yellow-200 font-extrabold animate-pulse bg-black/35 px-1 rounded">
+                                {player.actionStatus}
+                            </span>
+                        )}
+                    </div>
+                    <span className="text-[11px] font-mono font-bold text-amber-200/95">
+                        {formatMoney(money)}
+                    </span>
+                </div>
+            );
+        };
+
+        const LandscapePlayerHand = ({ player, position, isTurn, onDiscard, lastDrawnUid }) => {
+            const isHuman = position === 0;
+            const isSide = position === 1 || position === 3;
+
+            let containerClass = "flex";
+            if (position === 0) containerClass = "flex flex-row items-end justify-center";
+            if (position === 2) containerClass = "flex flex-row-reverse items-start justify-center";
+            if (position === 1) containerClass = "flex flex-row items-center justify-center h-full gap-[0.4vh]";
+            if (position === 3) containerClass = "flex flex-row-reverse items-center justify-center h-full gap-[0.4vh]";
+
+            const exposedAlignment = isSide
+                ? 'justify-center items-center'
+                : (position === 2 ? 'items-start' : 'items-end');
+
+            return (
+                <div
+                    className={`absolute pointer-events-none ${
+                        position === 0 ? 'bottom-[1.2vh] left-0 right-0 z-20' :
+                        position === 2 ? 'top-[1.2vh] left-0 right-0 z-10' :
+                        position === 1 ? 'right-[1.2vh] top-0 bottom-0 py-[9vh] z-10' :
+                        'left-[1.2vh] top-0 bottom-0 py-[9vh] z-10'
+                    }`}
+                >
+                    <div className={`${containerClass} pointer-events-auto`}>
+                        {/* Exposed Zone (Flowers + Sets) */}
+                        {(player.flowers.length > 0 || player.openSets.length > 0) && (
+                            <div className={`flex ${isSide ? 'flex-col gap-[0.6vh]' : 'flex-row gap-[0.8vh] mr-[1.8vh]'} ${exposedAlignment}`}>
+                                {player.flowers.length > 0 && (
+                                    <div className={`flex ${isSide ? 'flex-col gap-[0.15vh]' : 'flex-row gap-[0.15vh]'} bg-amber-500/15 border border-amber-300/25 p-[0.3vh] rounded-md`}>
+                                        {player.flowers.map((t, i) => (
+                                            <Tile key={t.uid ?? i} tile={t} size="small" isHorizontal={isSide} />
+                                        ))}
+                                    </div>
+                                )}
+                                {player.openSets.map((set, si) => (
+                                    <div key={si} className={`flex ${isSide ? 'flex-col' : 'flex-row'} bg-black/25 p-[0.35vh] rounded-lg`}>
+                                        {set.map((t, ti) => (
+                                            <Tile key={t.uid ?? ti} tile={t} size="small" isHorizontal={isSide} />
+                                        ))}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* Concealed Hand */}
+                        <div className={`flex ${isSide ? 'flex-col' : 'flex-row'}`}>
+                            {player.tiles.map((t, i) => {
+                                const isNewTile = isHuman && isTurn && lastDrawnUid !== null && t.uid === lastDrawnUid && i === player.tiles.length - 1;
+                                return (
+                                    <div key={t.uid} className={isNewTile && i > 0 ? 'ml-[1.2vh]' : ''}>
+                                        <Tile
+                                            tile={t}
+                                            size={isHuman ? "normal" : "small"}
+                                            hidden={!isHuman}
+                                            isHorizontal={isSide}
+                                            isNew={isNewTile}
+                                            onClick={isHuman && isTurn ? () => onDiscard(t) : undefined}
+                                        />
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const LandscapeTableArena = ({ state }) => {
+            const scrollRef = useRef(null);
+            useEffect(() => {
+                if (scrollRef.current) {
+                    scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+                }
+            }, [state.discards.length]);
+
+            const wall = state.wall;
+            const lastDiscard = state.lastDiscard;
+            const discarderName = state.lastDiscardPlayer >= 0 && state.players[state.lastDiscardPlayer]
+                ? state.players[state.lastDiscardPlayer].name
+                : '';
+
+            return (
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none pt-[8.5vh] pb-[13.5vh] px-[10vw]">
+                    <div className="flex flex-col items-center justify-center gap-[1vh] w-full h-full">
+                        {/* Top Player Nameplate */}
+                        <div className="pointer-events-auto shrink-0">
+                            <LandscapePlayerBadge
+                                player={state.players[2]}
+                                seatIdx={2}
+                                bankerIdx={state.banker}
+                                isTurn={state.turn === 2}
+                                money={state.playerMoney[2]}
+                            />
+                        </div>
+
+                        {/* Top Wall (電腦(上)牌山) */}
+                        <div className="shrink-0">
+                            <WallStrip wall={wall} wallIdx={2} />
+                        </div>
+
+                        {/* Middle Band: Left Badge + Left Wall + Center Discard Mat + Right Wall + Right Badge */}
+                        <div className="flex items-center justify-center gap-[1.2vw] flex-1 min-h-0 w-full">
+                            {/* Left Player Nameplate */}
+                            <div className="pointer-events-auto shrink-0">
+                                <LandscapePlayerBadge
+                                    player={state.players[3]}
+                                    seatIdx={3}
+                                    bankerIdx={state.banker}
+                                    isTurn={state.turn === 3}
+                                    money={state.playerMoney[3]}
+                                    vertical
+                                />
+                            </div>
+
+                            {/* Left Wall (電腦(左)牌山) */}
+                            <div className="shrink-0">
+                                <WallStrip wall={wall} wallIdx={3} />
+                            </div>
+
+                            {/* Center Discard Mat */}
+                            <div className="w-[min(41vw,540px)] h-[min(39vh,325px)] bg-green-800/90 rounded-xl border-[0.5vh] border-yellow-800/60 shadow-[inset_0_0_20px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden pointer-events-auto">
+                                <div className="shrink-0 flex items-center justify-between px-3 py-1 bg-black/25 border-b border-white/10 text-[11px]">
+                                    <div className="flex items-center gap-2 text-emerald-100/80">
+                                        <span className="font-bold">海底 {state.discards.length}</span>
+                                        {wall && wall.lastDrawSource === 'TAIL' && (
+                                            <span className="px-1.5 py-[0.5px] rounded bg-sky-500/25 border border-sky-300/40 text-sky-200 font-bold text-[10px]">
+                                                尾端補牌
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="text-amber-200 font-bold truncate ml-2">
+                                        {lastDiscard
+                                            ? `最新：${discarderName} 打出 ${getTileLabel(lastDiscard.key)}`
+                                            : state.message}
+                                    </div>
+                                </div>
+                                <div
+                                    ref={scrollRef}
+                                    className="flex-1 min-h-0 overflow-y-auto thin-scroll p-[1.2vh] flex flex-wrap content-start gap-[0.4vh]"
+                                >
+                                    {state.discards.map((t, i) => {
+                                        const isLatest = lastDiscard && t.uid === lastDiscard.uid && i === state.discards.length - 1;
+                                        return (
+                                            <Tile key={t.uid ?? i} tile={t} size="tiny" highlight={isLatest} />
+                                        );
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Right Wall (電腦(右)牌山) */}
+                            <div className="shrink-0">
+                                <WallStrip wall={wall} wallIdx={1} />
+                            </div>
+
+                            {/* Right Player Nameplate */}
+                            <div className="pointer-events-auto shrink-0">
+                                <LandscapePlayerBadge
+                                    player={state.players[1]}
+                                    seatIdx={1}
+                                    bankerIdx={state.banker}
+                                    isTurn={state.turn === 1}
+                                    money={state.playerMoney[1]}
+                                    vertical
+                                />
+                            </div>
+                        </div>
+
+                        {/* Bottom Wall (自家牌山) */}
+                        <div className="shrink-0">
+                            <WallStrip wall={wall} wallIdx={0} />
+                        </div>
+
+                        {/* Bottom Player Nameplate */}
+                        <div className="pointer-events-auto shrink-0">
+                            <LandscapePlayerBadge
+                                player={state.players[0]}
+                                seatIdx={0}
+                                bankerIdx={state.banker}
+                                isTurn={state.turn === 0}
+                                money={state.playerMoney[0]}
+                            />
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const ActionPanel = ({ actions, onAction }) => {
+            if (!actions || actions.length === 0) return null;
+
+            return (
+                <div className="absolute bottom-[18vh] left-1/2 -translate-x-1/2 flex gap-[1.6vh] z-50 animate-pop">
+                    {actions.map((act, i) => (
+                        <button
+                            key={i}
+                            onClick={() => onAction(act)}
+                            className={`
+                                px-[3.2vh] py-[1.6vh] rounded-xl font-bold text-white shadow-xl transform transition hover:scale-105 border-2 border-white/25
+                                flex flex-col items-center
+                                ${act.type === 'HU' ? 'bg-gradient-to-b from-red-500 to-red-700' :
+                                    act.type === 'PON' ? 'bg-gradient-to-b from-blue-500 to-blue-700' :
+                                        act.type === 'CHI' ? 'bg-gradient-to-b from-green-500 to-green-700' :
+                                            act.type === 'KONG' ? 'bg-gradient-to-b from-purple-500 to-purple-700' :
+                                                'bg-gray-500'}
+                            `}
+                        >
+                            <span className="text-[2.2vh] drop-shadow-md">{act.label || act.type}</span>
+                            {act.tiles && (
+                                <div className="flex mt-[0.6vh] scale-90">
+                                    {act.tiles.map((k, idx) => (
+                                        <img key={idx} src={getTileImage(k)} className="w-[2.6vh] h-[3.6vh] bg-white/20 mx-0.5 rounded-sm object-contain" />
+                                    ))}
+                                </div>
+                            )}
+                        </button>
+                    ))}
+                    <button
+                        onClick={() => onAction({ type: 'SKIP' })}
+                        className="px-[2.6vh] py-[1.6vh] bg-gray-600/85 text-white rounded-xl font-bold shadow-lg hover:bg-gray-500 backdrop-blur-sm border-2 border-white/15 text-[2.2vh]"
+                    >
+                        略過
+                    </button>
+                </div>
+            );
+        };
+
+        // =====================================================================
+        // --- PORTRAIT COMPONENTS (Kept Approved 4-Sided Layout + Money/Wind) ---
+        // =====================================================================
+
+        const PortraitTileImg = ({ tileKey, hidden = false, rotated = false, className = "" }) => {
+            const url = hidden ? getTileImage('hide') : getTileImage(tileKey);
+            return (
+                <img
+                    src={url}
+                    alt={hidden ? "hidden" : getTileLabel(tileKey)}
+                    className={`w-full h-full object-contain drop-shadow-sm select-none pointer-events-none ${rotated ? 'rotate-90' : ''} ${className}`}
+                    draggable={false}
+                />
+            );
+        };
+
+        const PortraitTopPlayer = ({ player, isTurn, seatWind, isBanker, money }) => {
+            const hasExposed = player.flowers.length > 0 || player.openSets.length > 0;
+            return (
+                <div className="shrink-0 w-full px-2 pt-1 pb-1 flex flex-col items-center gap-1">
+                    <div className="flex flex-row-reverse items-center justify-center max-w-full">
+                        {player.tiles.map((t, i) => (
+                            <div key={t.uid ?? i} className="w-[18px] h-[25px] -mx-[0.5px] shrink-0">
+                                <PortraitTileImg hidden />
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="flex items-center justify-center gap-1.5 max-w-full overflow-x-auto thin-scroll px-1">
+                        <div
+                            className={`
+                                px-2 py-0.5 rounded-full text-[10px] font-bold border shadow flex items-center gap-1 shrink-0 transition-all
+                                ${isTurn
+                                    ? 'bg-yellow-600 border-yellow-400 text-white shadow-[0_0_12px_rgba(234,179,8,0.6)] scale-105'
+                                    : 'bg-black/60 border-white/20 text-white/90'}
+                            `}
+                        >
+                            <span className={isBanker ? 'text-red-300 font-black' : 'text-amber-200'}>{seatWind}{isBanker ? '莊' : ''}</span>
+                            <span>{player.name}</span>
+                            <span className="font-mono text-amber-200/90">{formatMoney(money)}</span>
+                            {player.actionStatus && (
+                                <span className="text-yellow-200 font-extrabold bg-black/35 px-1 rounded animate-pulse">
+                                    {player.actionStatus}
+                                </span>
+                            )}
+                        </div>
+
+                        {hasExposed && (
+                            <div className="flex items-center gap-1 shrink-0">
+                                {player.flowers.length > 0 && (
+                                    <div className="flex items-center gap-[1px] bg-black/25 px-1 py-0.5 rounded">
+                                        {player.flowers.map((t, i) => (
+                                            <div key={t.uid ?? i} className="w-[18px] h-[25px] shrink-0">
+                                                <PortraitTileImg tileKey={t.key} />
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                                {player.openSets.map((set, si) => (
+                                    <div key={si} className="flex items-center gap-[1px] bg-black/25 px-1 py-0.5 rounded">
+                                        {set.map((t, ti) => (
+                                            <div key={t.uid ?? ti} className="w-[18px] h-[25px] shrink-0">
+                                                <PortraitTileImg tileKey={t.key} />
+                                            </div>
+                                        ))}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const PortraitSidePlayer = ({ player, isTurn, side, seatWind, isBanker, money }) => {
+            const isLeft = side === 'left';
+            const hasExposed = player.flowers.length > 0 || player.openSets.length > 0;
+
+            return (
+                <div className="w-[52px] shrink-0 h-full flex flex-col items-center py-0.5 overflow-hidden">
+                    <div
+                        className={`
+                            px-1 py-0.5 rounded-lg text-[9px] font-bold border shadow text-center leading-tight shrink-0 mb-1 transition-all w-full
+                            ${isTurn
+                                ? 'bg-yellow-600 border-yellow-400 text-white shadow-[0_0_12px_rgba(234,179,8,0.65)]'
+                                : 'bg-black/60 border-white/20 text-white/90'}
+                        `}
+                    >
+                        <div className="truncate">
+                            <span className={isBanker ? 'text-red-300 font-black mr-0.5' : 'text-amber-200 mr-0.5'}>{seatWind}{isBanker ? '莊' : ''}</span>
+                            {isLeft ? '左家' : '右家'}
+                        </div>
+                        <div className="font-mono text-[9px] text-amber-200/95 truncate">{formatMoney(money)}</div>
+                        {player.actionStatus && (
+                            <div className="text-yellow-200 font-black bg-black/35 rounded px-1 mt-0.5 animate-pulse">
+                                {player.actionStatus}
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="flex-1 min-h-0 w-full flex flex-col items-center justify-center gap-1.5 overflow-y-auto thin-scroll py-1">
+                        <div className="flex flex-col items-center py-1 shrink-0">
+                            {player.tiles.map((t, i) => (
+                                <div key={t.uid ?? i} className="w-[24px] h-[17px] -my-[3.5px] shrink-0">
+                                    <PortraitTileImg hidden rotated />
+                                </div>
+                            ))}
+                        </div>
+
+                        {hasExposed && (
+                            <div className="flex flex-col items-center gap-1 shrink-0">
+                                {player.flowers.length > 0 && (
+                                    <div className="flex flex-col items-center bg-black/25 px-1 py-1 rounded">
+                                        {player.flowers.map((t, i) => (
+                                            <div key={t.uid ?? i} className="w-[26px] h-[19px] -my-[2px] shrink-0">
+                                                <PortraitTileImg tileKey={t.key} rotated />
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                                {player.openSets.map((set, si) => (
+                                    <div key={si} className="flex flex-col items-center bg-black/25 px-1 py-1 rounded">
+                                        {set.map((t, ti) => (
+                                            <div key={t.uid ?? ti} className="w-[26px] h-[19px] -my-[2px] shrink-0">
+                                                <PortraitTileImg tileKey={t.key} rotated />
+                                            </div>
+                                        ))}
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                </div>
+            );
+        };
+
+        const PortraitDiscardMat = ({ discards, lastDiscard, lastDiscardPlayer, players, wall }) => {
+            const scrollRef = useRef(null);
             useEffect(() => {
                 if (scrollRef.current) {
                     scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
                 }
             }, [discards.length]);
 
-            const discarderRole = lastDiscardPlayer >= 0 ? SEAT_ROLES[lastDiscardPlayer] : '';
+            const discarderName = lastDiscardPlayer >= 0 && players[lastDiscardPlayer] ? players[lastDiscardPlayer].name : '';
 
             return (
-                <div className="w-full h-full flex flex-col bg-black/25 rounded-2xl border border-amber-200/15 shadow-[inset_0_3px_14px_rgba(0,0,0,0.45)] overflow-hidden">
-                    <div className="flex items-center justify-between px-3 py-1.5 border-b border-white/10 bg-black/20 shrink-0">
-                        <span className="text-[11px] font-semibold text-emerald-100/75 tracking-wide">
-                            海底牌河 · {discards.length}
+                <div className="flex-1 min-w-0 h-full bg-green-800/90 rounded-xl border-[3px] border-yellow-800/60 shadow-[inset_0_0_16px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden">
+                    <div className="shrink-0 flex items-center justify-between px-2 py-1 border-b border-white/10 bg-black/20 text-[10px]">
+                        <span className="text-emerald-100/75 font-semibold">
+                            海底 {discards.length}
+                            {wall ? ` · ${PLAYER_NAMES[wall.openWallIdx]}開門` : ''}
                         </span>
                         {lastDiscard ? (
-                            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-200 animate-pop">
-                                <span className="text-emerald-100/70">最新</span>
-                                <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/35 text-amber-200">
-                                    {discarderRole} · {getTileLabel(lastDiscard.key)}
-                                </span>
-                            </div>
+                            <span className="text-yellow-200 font-bold truncate ml-1">
+                                {discarderName}：{getTileLabel(lastDiscard.key)}
+                            </span>
                         ) : (
-                            <span className="text-[11px] text-emerald-100/45">尚未出牌</span>
+                            <span className="text-emerald-100/45">尚未出牌</span>
                         )}
                     </div>
 
-                    <div
-                        ref={scrollRef}
-                        className="flex-1 min-h-0 overflow-y-auto thin-scroll p-2"
-                    >
-                        {discards.length === 0 ? (
-                            <div className="w-full h-full flex items-center justify-center text-emerald-100/35 text-xs">
-                                牌局進行中，打出的牌會顯示於此
-                            </div>
-                        ) : (
-                            <div
-                                className={
-                                    isPortrait
-                                        ? "grid grid-cols-9 sm:grid-cols-12 gap-1 content-start justify-items-center"
-                                        : "flex flex-wrap gap-1.5 content-start"
-                                }
-                            >
-                                {discards.map((t, i) => {
-                                    const isLatest = lastDiscard && t.uid === lastDiscard.uid && i === discards.length - 1;
-                                    return (
-                                        <div
-                                            key={t.uid ?? i}
-                                            className={`
-                                                relative rounded-[5px] flex items-center justify-center transition-transform
-                                                ${isPortrait
-                                                    ? 'w-full max-w-[40px] aspect-[7/9.6]'
-                                                    : 'w-[42px] xl:w-[46px] aspect-[7/9.6] shrink-0'}
-                                                ${isLatest ? 'last-discard-glow bg-amber-300/20 scale-[1.06] z-10' : ''}
-                                            `}
-                                        >
-                                            <TileImage tileKey={t.key} />
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
+                    <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto thin-scroll p-1.5">
+                        <div className="grid grid-cols-7 sm:grid-cols-9 gap-[3px] content-start justify-items-center">
+                            {discards.map((t, i) => {
+                                const isLatest = lastDiscard && t.uid === lastDiscard.uid && i === discards.length - 1;
+                                return (
+                                    <div
+                                        key={t.uid ?? i}
+                                        className={`
+                                            w-full max-w-[36px] aspect-[7/9.6] rounded-[4px] flex items-center justify-center transition-transform
+                                            ${isLatest ? 'last-discard-glow bg-amber-300/20 scale-105 z-10' : ''}
+                                        `}
+                                    >
+                                        <PortraitTileImg tileKey={t.key} />
+                                    </div>
+                                );
+                            })}
+                        </div>
                     </div>
                 </div>
             );
         };
 
-        const ActionBar = ({ actions, targetTile, onAction, isPortrait }) => {
+        const PortraitActionBar = ({ actions, targetTile, onAction }) => {
             if (!actions || actions.length === 0) return null;
 
             return (
-                <div
-                    className={`
-                        z-40 animate-pop
-                        ${isPortrait
-                            ? 'w-full px-2 py-1.5'
-                            : 'absolute bottom-[19vh] left-1/2 -translate-x-1/2 max-w-[92vw]'}
-                    `}
-                >
-                    <div className="bg-[#0b2318]/95 backdrop-blur-md border border-amber-300/40 rounded-2xl px-2.5 py-2 shadow-[0_8px_28px_rgba(0,0,0,0.6)] flex flex-wrap items-center justify-center gap-2">
+                <div className="shrink-0 w-full px-2 py-1 z-40 animate-pop">
+                    <div className="bg-[#122e20]/95 backdrop-blur-md border border-yellow-500/45 rounded-xl px-2 py-1.5 shadow-xl flex flex-wrap items-center justify-center gap-1.5">
                         {targetTile && (
-                            <div className="flex items-center gap-1.5 pr-2 mr-0.5 border-r border-white/15">
-                                <MiniTile tile={targetTile} className="w-[26px] h-[36px]" />
-                                <div className="text-[11px] leading-tight">
-                                    <div className="text-emerald-200/75">回應</div>
-                                    <div className="text-amber-200 font-bold">{getTileLabel(targetTile.key)}</div>
+                            <div className="flex items-center gap-1 pr-2 border-r border-white/15">
+                                <div className="w-[22px] h-[30px] shrink-0">
+                                    <PortraitTileImg tileKey={targetTile.key} />
                                 </div>
+                                <span className="text-[11px] font-bold text-yellow-200">{getTileLabel(targetTile.key)}</span>
                             </div>
                         )}
 
                         {actions.map((act, i) => {
                             const colorClass =
-                                act.type === 'HU'
-                                    ? 'bg-gradient-to-b from-red-500 to-red-700 border-red-300/50 shadow-red-900/50'
-                                    : act.type === 'PON'
-                                        ? 'bg-gradient-to-b from-sky-500 to-blue-700 border-sky-300/50 shadow-blue-900/50'
-                                        : act.type === 'CHI'
-                                            ? 'bg-gradient-to-b from-emerald-500 to-emerald-700 border-emerald-300/50 shadow-emerald-900/50'
-                                            : act.type === 'KONG'
-                                                ? 'bg-gradient-to-b from-amber-500 to-amber-700 border-amber-300/50 shadow-amber-900/50'
-                                                : 'bg-stone-600 border-white/20';
+                                act.type === 'HU' ? 'bg-gradient-to-b from-red-500 to-red-700' :
+                                act.type === 'PON' ? 'bg-gradient-to-b from-blue-500 to-blue-700' :
+                                act.type === 'CHI' ? 'bg-gradient-to-b from-green-500 to-green-700' :
+                                act.type === 'KONG' ? 'bg-gradient-to-b from-purple-500 to-purple-700' :
+                                'bg-gray-600';
 
                             const label =
                                 act.label ||
@@ -807,17 +1860,15 @@
                                     key={i}
                                     type="button"
                                     onClick={() => onAction(act)}
-                                    className={`
-                                        ${colorClass}
-                                        touch-target min-h-[44px] px-3.5 py-1.5 rounded-xl font-black text-white
-                                        border shadow-lg active:scale-95 transition-transform flex items-center gap-1.5
-                                    `}
+                                    className={`${colorClass} touch-target min-h-[40px] px-3 py-1 rounded-xl font-bold text-white border border-white/25 shadow-lg active:scale-95 transition-transform flex items-center gap-1`}
                                 >
-                                    <span className="text-base tracking-wide drop-shadow-sm">{label}</span>
+                                    <span className="text-sm">{label}</span>
                                     {act.tiles && act.tiles.length > 0 && (
-                                        <div className="flex items-center gap-0.5 bg-black/25 rounded-md px-1 py-0.5">
+                                        <div className="flex items-center gap-0.5 bg-black/25 rounded px-1 py-0.5">
                                             {act.tiles.map((k, idx) => (
-                                                <MiniTile key={idx} tile={{ key: k }} className="w-[18px] h-[25px]" />
+                                                <div key={idx} className="w-[16px] h-[22px] shrink-0">
+                                                    <PortraitTileImg tileKey={k} />
+                                                </div>
                                             ))}
                                         </div>
                                     )}
@@ -828,7 +1879,7 @@
                         <button
                             type="button"
                             onClick={() => onAction({ type: 'SKIP' })}
-                            className="touch-target min-h-[44px] px-3.5 py-1.5 rounded-xl font-bold text-stone-100 bg-stone-700/90 hover:bg-stone-600 border border-white/15 shadow-md active:scale-95 transition-transform text-sm"
+                            className="touch-target min-h-[40px] px-3 py-1 bg-gray-600/90 text-white rounded-xl font-bold border border-white/15 shadow active:scale-95 text-sm"
                         >
                             略過
                         </button>
@@ -837,115 +1888,7 @@
             );
         };
 
-        // --- Desktop Side Opponent Component ---
-
-        const DesktopOpponent = ({ player, seatIdx, isTurn }) => {
-            // 1: Right, 2: Top, 3: Left
-            const isTop = seatIdx === 2;
-            const isRight = seatIdx === 1;
-            const seatWind = SEAT_WINDS[seatIdx];
-            const seatRole = SEAT_ROLES[seatIdx];
-
-            if (isTop) {
-                return (
-                    <div className="flex flex-col items-center gap-1.5">
-                        <div className="flex items-center gap-2">
-                            <div
-                                className={`
-                                    px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 border transition-all
-                                    ${isTurn
-                                        ? 'bg-amber-500 text-stone-950 border-amber-200 shadow-[0_0_14px_rgba(245,158,11,0.5)]'
-                                        : 'bg-black/50 text-white border-white/15'}
-                                `}
-                            >
-                                <span>{seatWind} · {seatRole}</span>
-                                <span className="opacity-75">({player.tiles.length})</span>
-                                {player.actionStatus && (
-                                    <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[11px] font-black animate-pop">
-                                        {player.actionStatus}
-                                    </span>
-                                )}
-                            </div>
-                        </div>
-
-                        <div className="flex items-center justify-center gap-2 flex-wrap max-w-[72vw]">
-                            <div className="flex items-center gap-[1px]">
-                                {player.tiles.map((t, i) => (
-                                    <MiniTile key={t.uid ?? i} hidden className="w-[clamp(18px,2.2vw,28px)] aspect-[7/9.6]" />
-                                ))}
-                            </div>
-                            {player.flowers.length > 0 && (
-                                <div className="flex items-center gap-0.5 bg-amber-500/15 border border-amber-300/20 rounded-md px-1 py-0.5">
-                                    {player.flowers.map((t, i) => (
-                                        <MiniTile key={t.uid ?? i} tile={t} className="w-[22px] h-[30px]" />
-                                    ))}
-                                </div>
-                            )}
-                            {player.openSets.map((set, si) => (
-                                <div key={si} className="flex items-center gap-[1px] bg-black/30 rounded-md px-1 py-0.5">
-                                    {set.map((t, ti) => (
-                                        <MiniTile key={t.uid ?? ti} tile={t} className="w-[22px] h-[30px]" />
-                                    ))}
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                );
-            }
-
-            // Side Players (Left / Right)
-            return (
-                <div className={`flex flex-col ${isRight ? 'items-end' : 'items-start'} gap-2 w-[clamp(112px,14vw,170px)]`}>
-                    <div
-                        className={`
-                            px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 border transition-all
-                            ${isTurn
-                                ? 'bg-amber-500 text-stone-950 border-amber-200 shadow-[0_0_14px_rgba(245,158,11,0.5)]'
-                                : 'bg-black/50 text-white border-white/15'}
-                        `}
-                    >
-                        <span>{seatWind} · {seatRole}</span>
-                        <span className="opacity-75">({player.tiles.length})</span>
-                        {player.actionStatus && (
-                            <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[11px] font-black animate-pop">
-                                {player.actionStatus}
-                            </span>
-                        )}
-                    </div>
-
-                    {/* Compact hidden hand representation */}
-                    <div className="flex flex-wrap gap-[2px] max-w-full bg-black/20 p-1.5 rounded-xl border border-white/10">
-                        {player.tiles.map((t, i) => (
-                            <MiniTile key={t.uid ?? i} hidden className="w-[15px] h-[21px]" />
-                        ))}
-                    </div>
-
-                    {/* Upright readable flowers & open sets */}
-                    {(player.flowers.length > 0 || player.openSets.length > 0) && (
-                        <div className="flex flex-col gap-1.5 max-w-full overflow-y-auto max-h-[34vh] thin-scroll">
-                            {player.flowers.length > 0 && (
-                                <div className="flex flex-wrap gap-0.5 bg-amber-500/15 border border-amber-300/20 rounded-md p-1">
-                                    {player.flowers.map((t, i) => (
-                                        <MiniTile key={t.uid ?? i} tile={t} className="w-[22px] h-[30px]" />
-                                    ))}
-                                </div>
-                            )}
-                            {player.openSets.map((set, si) => (
-                                <div key={si} className="flex items-center gap-[1px] bg-black/30 border border-white/10 rounded-md p-1">
-                                    {set.map((t, ti) => (
-                                        <MiniTile key={t.uid ?? ti} tile={t} className="w-[22px] h-[30px]" />
-                                    ))}
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            );
-        };
-
-        // --- Human Hand Dock (Portrait 2-row & Desktop 1-row) ---
-
-        const HumanHandDock = ({
+        const PortraitHumanDock = ({
             player,
             isTurn,
             canDiscard,
@@ -953,62 +1896,61 @@
             selectedUid,
             onTileTap,
             onConfirmDiscard,
-            isPortrait
+            seatWind,
+            isBanker,
+            money
         }) => {
             const tiles = player.tiles || [];
             const selectedTile = tiles.find(t => t.uid === selectedUid) || null;
             const hasExposed = player.flowers.length > 0 || player.openSets.length > 0;
-
-            // Smart 2-row split in portrait mode so tiles stay large (~40px wide) and top row stays stable when drawing
             const hasNewlyDrawn = canDiscard && lastDrawnUid !== null && tiles.length > 0 && tiles[tiles.length - 1].uid === lastDrawnUid;
 
             let rows = [tiles];
-            if (isPortrait && tiles.length > 9) {
+            if (tiles.length > 9) {
                 const baseCount = hasNewlyDrawn ? tiles.length - 1 : tiles.length;
                 const topCount = Math.ceil(baseCount / 2);
                 rows = [tiles.slice(0, topCount), tiles.slice(topCount)];
             }
 
             return (
-                <div
-                    className={`
-                        w-full shrink-0 border-t border-amber-200/20
-                        bg-gradient-to-t from-[#061c12] via-[#0b2a1c]/95 to-[#0e3422]/85
-                        ${isPortrait ? 'px-2 pt-1.5 safe-bottom' : 'px-4 pt-2 pb-3'}
-                    `}
-                >
-                    {/* Player Status, Exposed Melds, and Discard Confirm Button */}
-                    <div className="flex items-center justify-between gap-2 mb-2 min-h-[34px]">
+                <div className="shrink-0 w-full px-1.5 pt-1 safe-bottom bg-black/25 border-t border-yellow-700/40">
+                    <div className="flex items-center justify-between gap-1.5 mb-1.5 min-h-[30px] px-0.5">
                         <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto thin-scroll">
                             <div
                                 className={`
-                                    px-2.5 py-1 rounded-full text-xs font-bold flex items-center gap-1.5 border shrink-0 transition-all
+                                    px-2 py-0.5 rounded-full text-[11px] font-bold border shadow flex items-center gap-1 shrink-0 transition-all
                                     ${isTurn
-                                        ? 'bg-amber-400 text-stone-950 border-amber-200 shadow-[0_0_12px_rgba(251,191,36,0.45)]'
-                                        : 'bg-white/10 text-emerald-50 border-white/15'}
+                                        ? 'bg-yellow-600 border-yellow-400 text-white shadow-[0_0_12px_rgba(234,179,8,0.6)]'
+                                        : 'bg-black/60 border-white/20 text-white/90'}
                                 `}
                             >
-                                <span>東 · 玩家</span>
+                                <span className={isBanker ? 'text-red-200 font-black' : 'text-amber-200'}>{seatWind}{isBanker ? '莊' : ''}</span>
+                                <span>{player.name}</span>
+                                <span className="font-mono text-amber-200">{formatMoney(money)}</span>
                                 {player.actionStatus && (
-                                    <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-black leading-none">
+                                    <span className="text-yellow-200 font-extrabold bg-black/30 px-1 rounded">
                                         {player.actionStatus}
                                     </span>
                                 )}
                             </div>
 
                             {hasExposed && (
-                                <div className="flex items-center gap-1.5 shrink-0">
+                                <div className="flex items-center gap-1 shrink-0">
                                     {player.flowers.length > 0 && (
-                                        <div className="flex items-center gap-0.5 bg-amber-500/15 border border-amber-300/25 rounded-md px-1 py-0.5">
+                                        <div className="flex items-center gap-[1px] bg-black/25 px-1 py-0.5 rounded">
                                             {player.flowers.map((t, i) => (
-                                                <MiniTile key={t.uid ?? i} tile={t} className="w-[20px] h-[27px]" />
+                                                <div key={t.uid ?? i} className="w-[18px] h-[25px] shrink-0">
+                                                    <PortraitTileImg tileKey={t.key} />
+                                                </div>
                                             ))}
                                         </div>
                                     )}
                                     {player.openSets.map((set, si) => (
-                                        <div key={si} className="flex items-center gap-[1px] bg-black/35 border border-white/10 rounded-md px-1 py-0.5">
+                                        <div key={si} className="flex items-center gap-[1px] bg-black/25 px-1 py-0.5 rounded">
                                             {set.map((t, ti) => (
-                                                <MiniTile key={t.uid ?? ti} tile={t} className="w-[20px] h-[27px]" />
+                                                <div key={t.uid ?? ti} className="w-[18px] h-[25px] shrink-0">
+                                                    <PortraitTileImg tileKey={t.key} />
+                                                </div>
                                             ))}
                                         </div>
                                     ))}
@@ -1016,49 +1958,59 @@
                             )}
                         </div>
 
-                        {/* Contextual Action / Hint on Right */}
                         <div className="shrink-0">
                             {canDiscard && selectedTile ? (
                                 <button
                                     type="button"
                                     onClick={() => onConfirmDiscard(selectedTile)}
-                                    className="touch-target px-3.5 py-1.5 rounded-xl bg-gradient-to-b from-amber-400 to-amber-500 text-stone-950 font-black text-xs shadow-lg active:scale-95 transition-transform flex items-center gap-1 animate-pop"
+                                    className="touch-target px-3 py-1 rounded-lg bg-gradient-to-b from-amber-400 to-yellow-600 text-stone-950 font-black text-xs shadow-md active:scale-95 transition-transform animate-pop"
                                 >
-                                    <span>打出</span>
-                                    <span>{getTileLabel(selectedTile.key)}</span>
+                                    打出 {getTileLabel(selectedTile.key)}
                                 </button>
                             ) : canDiscard ? (
-                                <span className="text-[11px] font-medium text-amber-200/90 bg-amber-500/15 border border-amber-300/25 px-2.5 py-1 rounded-full whitespace-nowrap">
+                                <span className="text-[11px] font-semibold text-yellow-200/90 bg-black/30 px-2 py-0.5 rounded-full whitespace-nowrap">
                                     點牌選取 · 再點出牌
                                 </span>
                             ) : (
-                                <span className="text-[11px] text-emerald-200/55 px-1 whitespace-nowrap">
-                                    等待他家...
-                                </span>
+                                <span className="text-[11px] text-white/50 whitespace-nowrap">等待他家...</span>
                             )}
                         </div>
                     </div>
 
-                    {/* Concealed Hand Tiles */}
-                    <div className={`flex flex-col items-center ${isPortrait ? 'gap-1.5 pt-2' : 'pt-2'}`}>
+                    <div className="flex flex-col items-center gap-1 pt-1.5">
                         {rows.map((rowTiles, rIdx) => (
-                            <div
-                                key={rIdx}
-                                className="flex items-end justify-center gap-[2px] sm:gap-[3px] w-full"
-                            >
+                            <div key={rIdx} className="flex items-end justify-center gap-[2px] w-full">
                                 {rowTiles.map((t, idx) => {
                                     const isNewTile = hasNewlyDrawn && t.uid === lastDrawnUid;
+                                    const isSelected = selectedUid === t.uid;
                                     const addGap = isNewTile && idx > 0;
                                     return (
-                                        <div key={t.uid} className={addGap ? (isPortrait ? 'ml-1.5' : 'ml-3') : ''}>
-                                            <HandTile
-                                                tile={t}
-                                                interactive={canDiscard}
-                                                selected={selectedUid === t.uid}
-                                                isNew={isNewTile}
-                                                onClick={onTileTap}
-                                                sizeClass={isPortrait ? "portrait-hand-tile" : "desktop-hand-tile"}
-                                            />
+                                        <div key={t.uid} className={addGap ? 'ml-1.5' : ''}>
+                                            <button
+                                                type="button"
+                                                onClick={canDiscard ? () => onTileTap(t) : undefined}
+                                                disabled={!canDiscard}
+                                                aria-label={getTileLabel(t.key)}
+                                                aria-pressed={isSelected}
+                                                className={`
+                                                    portrait-hand-tile relative shrink-0 flex items-center justify-center rounded-[5px]
+                                                    transition-all duration-150 ease-out touch-target select-none p-0 border-0 bg-transparent
+                                                    ${canDiscard ? 'cursor-pointer active:scale-95' : 'cursor-default'}
+                                                    ${isSelected
+                                                        ? '-translate-y-2.5 z-20 drop-shadow-[0_0_8px_rgba(251,191,36,0.95)]'
+                                                        : ''}
+                                                `}
+                                            >
+                                                <PortraitTileImg tileKey={t.key} />
+                                                {isNewTile && (
+                                                    <span className="absolute -top-1.5 -right-1 px-1 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[9px] font-black leading-none shadow z-10 pointer-events-none">
+                                                        新
+                                                    </span>
+                                                )}
+                                                {isSelected && (
+                                                    <span className="absolute inset-0 rounded-[5px] ring-2 ring-amber-300 pointer-events-none" />
+                                                )}
+                                            </button>
                                         </div>
                                     );
                                 })}
@@ -1069,74 +2021,109 @@
             );
         };
 
-        // --- Game Over Modal ---
+        // --- Game Over & Money Settlement Modal ---
 
-        const GameOverModal = ({ state, onRestart }) => {
+        const GameOverModal = ({ state, onNextRound, onResetMatch }) => {
             const winInfo = state.winInfo;
             const winner = winInfo != null ? state.players[winInfo.winnerIdx] : null;
+            const roundLabel = getRoundLabel(state.roundWind, state.dealerCount, state.lianZhuang);
 
             return (
-                <div className="fixed inset-0 z-[100] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="w-full max-w-md bg-[#112e21] border-2 border-amber-400/70 rounded-3xl p-5 sm:p-7 text-center shadow-2xl animate-pop max-h-[90dvh] overflow-y-auto thin-scroll">
-                        <div className="inline-block px-3 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs font-bold mb-2">
-                            {winInfo ? (winInfo.isSelfDraw ? '自摸胡牌' : '胡牌結算') : '牌局結束'}
+                <div className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+                    <div className="w-full max-w-md bg-white p-5 sm:p-7 rounded-2xl text-center shadow-2xl border-4 border-red-500 max-h-[90dvh] overflow-y-auto thin-scroll animate-pop text-stone-900">
+                        <div className="text-xs font-bold text-stone-500 mb-1">
+                            {roundLabel} · 底 {BASE_SCORE} / 台 {TAI_SCORE}
                         </div>
 
-                        <h2 className="text-2xl sm:text-3xl font-black text-white mb-2">
-                            {winInfo && winner ? `${winner.name} 獲勝！` : state.message}
+                        <h2 className="text-2xl sm:text-3xl font-black mb-2 text-red-600 drop-shadow-sm">
+                            {winInfo && winner ? `${winner.name} ${winInfo.isSelfDraw ? '自摸' : '胡牌'}！` : state.message}
                         </h2>
 
                         {winInfo && (
                             <>
-                                <div className="my-3 flex items-baseline justify-center gap-1.5">
-                                    <span className="text-sm text-emerald-200/80">總計</span>
-                                    <span className="text-4xl font-black text-amber-300 tabular-nums">{winInfo.total}</span>
-                                    <span className="text-base font-bold text-amber-200">台</span>
+                                <div className="text-3xl font-black text-amber-600 mb-2">
+                                    共 {winInfo.total} 台
                                 </div>
-
-                                <div className="flex flex-wrap justify-center gap-1.5 mb-4">
+                                <div className="flex flex-wrap justify-center gap-1.5 mb-3">
                                     {winInfo.reasons.map((r, i) => (
-                                        <span
-                                            key={i}
-                                            className="px-2.5 py-1 rounded-lg bg-black/30 border border-white/15 text-xs font-semibold text-emerald-100"
-                                        >
+                                        <span key={i} className="px-2.5 py-0.5 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-700">
                                             {r}
                                         </span>
                                     ))}
                                 </div>
-
                                 {winner && (
-                                    <div className="bg-black/30 rounded-2xl p-3 border border-white/10 mb-5">
-                                        <div className="text-[11px] text-emerald-200/70 mb-2">胡牌手牌</div>
-                                        <div className="flex flex-wrap justify-center gap-1">
-                                            {winner.openSets.map((set, si) => (
-                                                <div key={`open-${si}`} className="flex gap-[1px] bg-white/10 rounded px-1 py-0.5 mr-1">
-                                                    {set.map((t, ti) => (
-                                                        <MiniTile key={t.uid ?? ti} tile={t} className="w-[22px] h-[30px]" />
-                                                    ))}
-                                                </div>
-                                            ))}
-                                            {winner.tiles.map((t, i) => (
-                                                <MiniTile key={t.uid ?? i} tile={t} className="w-[24px] h-[33px]" />
-                                            ))}
-                                            {!winInfo.isSelfDraw && winInfo.winTile && (
-                                                <div className="ml-1.5 ring-2 ring-amber-400 rounded-[4px]">
-                                                    <MiniTile tile={winInfo.winTile} className="w-[24px] h-[33px]" />
-                                                </div>
-                                            )}
-                                        </div>
+                                    <div className="bg-emerald-950/95 rounded-xl p-2.5 mb-3 flex flex-wrap justify-center gap-1">
+                                        {winner.flowers.length > 0 && (
+                                            <div className="flex gap-[1px] bg-amber-400/20 rounded px-1 py-0.5 mr-1">
+                                                {winner.flowers.map((t, i) => (
+                                                    <div key={`fl-${i}`} className="w-[20px] h-[27px]">
+                                                        <PortraitTileImg tileKey={t.key} />
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        )}
+                                        {winner.openSets.map((set, si) => (
+                                            <div key={`open-${si}`} className="flex gap-[1px] bg-white/10 rounded px-1 py-0.5 mr-1">
+                                                {set.map((t, ti) => (
+                                                    <div key={t.uid ?? ti} className="w-[20px] h-[27px]">
+                                                        <PortraitTileImg tileKey={t.key} />
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ))}
+                                        {winner.tiles.map((t, i) => (
+                                            <div key={t.uid ?? i} className="w-[22px] h-[30px]">
+                                                <PortraitTileImg tileKey={t.key} />
+                                            </div>
+                                        ))}
+                                        {!winInfo.isSelfDraw && winInfo.winTile && (
+                                            <div className="ml-1.5 w-[22px] h-[30px] ring-2 ring-amber-400 rounded">
+                                                <PortraitTileImg tileKey={winInfo.winTile.key} />
+                                            </div>
+                                        )}
                                     </div>
                                 )}
                             </>
                         )}
 
-                        <button
-                            type="button"
-                            onClick={onRestart}
-                            className="touch-target w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-300 hover:to-amber-400 text-stone-950 font-black text-lg shadow-lg active:scale-[0.98] transition-transform"
-                        >
-                            再來一局
-                        </button>
+                        {/* 4-Player Money Settlement */}
+                        <div className="grid grid-cols-2 gap-1.5 mb-4 text-left">
+                            {state.players.map((p, idx) => {
+                                const delta = winInfo?.deltas ? winInfo.deltas[idx] : 0;
+                                return (
+                                    <div key={idx} className="bg-stone-100 rounded-xl px-3 py-2 border border-stone-200 flex items-center justify-between">
+                                        <div>
+                                            <div className="text-xs font-bold text-stone-800">
+                                                {getSeatWind(idx, state.banker)} · {p.name}
+                                            </div>
+                                            <div className="text-xs font-mono font-bold text-stone-600">
+                                                {formatMoney(state.playerMoney[idx])}
+                                            </div>
+                                        </div>
+                                        {delta !== 0 && (
+                                            <span className={`text-xs font-mono font-black ${delta > 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+                                                {delta > 0 ? `+${delta}` : delta}
+                                            </span>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+
+                        <div className="flex gap-2">
+                            <button
+                                onClick={onNextRound}
+                                className="touch-target flex-1 py-3 bg-gradient-to-r from-emerald-600 to-emerald-800 text-white text-base font-bold rounded-xl hover:from-emerald-500 hover:to-emerald-700 shadow-lg active:scale-95 transition"
+                            >
+                                下一局（擲骰）
+                            </button>
+                            <button
+                                onClick={onResetMatch}
+                                className="touch-target px-4 py-3 bg-stone-200 text-stone-700 text-sm font-bold rounded-xl hover:bg-stone-300 active:scale-95 transition"
+                            >
+                                新將
+                            </button>
+                        </div>
                     </div>
                 </div>
             );
@@ -1144,21 +2131,33 @@
 
         // --- Main Game Engine Reducer ---
 
+        const createEmptyPlayers = () => PLAYER_NAMES.map(name => ({
+            name,
+            tiles: [],
+            flowers: [],
+            openSets: [],
+            discards: [],
+            actionStatus: ''
+        }));
+
         const initialState = {
-            players: [],
-            deck: [],
+            players: createEmptyPlayers(),
+            wall: null,
             discards: [],
             turn: 0,
-            state: 'START', // START, DRAW, DISCARD, ACTION, GAME_OVER
+            state: 'START', // START, ROLLING_DICE, DICE_RESULT, DRAW, DISCARD, ACTION, GAME_OVER
+            dice: [1, 1, 1],
             lastDiscard: null,
             lastDiscardPlayer: -1,
             lastDrawnUid: null,
             message: "準備開局",
             validActions: [],
             humanSkipped: false,
-            roundWind: 0,
-            banker: 0,
+            roundWind: 0,    // 0:東 1:南 2:西 3:北
+            dealerCount: 0,  // 0:東局 1:南局 2:西局 3:北局
+            banker: 0,       // 0..3
             lianZhuang: 0,
+            playerMoney: [INITIAL_MONEY, INITIAL_MONEY, INITIAL_MONEY, INITIAL_MONEY],
             winInfo: null
         };
 
@@ -1172,72 +2171,156 @@
             }));
         }
 
+        function startRoundState(prevState, { resetMatch = false } = {}) {
+            let roundWind = prevState.roundWind;
+            let dealerCount = prevState.dealerCount;
+            let banker = prevState.banker;
+            let lianZhuang = prevState.lianZhuang;
+            let playerMoney = [...prevState.playerMoney];
+
+            if (resetMatch) {
+                roundWind = 0;
+                dealerCount = 0;
+                banker = 0;
+                lianZhuang = 0;
+                playerMoney = [INITIAL_MONEY, INITIAL_MONEY, INITIAL_MONEY, INITIAL_MONEY];
+            } else if (prevState.state === 'GAME_OVER') {
+                const winnerIdx = prevState.winInfo ? prevState.winInfo.winnerIdx : -1;
+                if (winnerIdx === -1 || winnerIdx === prevState.banker) {
+                    // Draw or Banker won -> 連莊
+                    lianZhuang = prevState.lianZhuang + 1;
+                } else {
+                    // Pass banker counter-clockwise
+                    banker = (prevState.banker + 1) % 4;
+                    lianZhuang = 0;
+                    dealerCount = (prevState.dealerCount + 1) % 4;
+                    if (dealerCount === 0) {
+                        roundWind = (prevState.roundWind + 1) % 4;
+                    }
+                }
+            }
+
+            const dice = [
+                Math.floor(Math.random() * 6) + 1,
+                Math.floor(Math.random() * 6) + 1,
+                Math.floor(Math.random() * 6) + 1
+            ];
+            const wall = createWall(banker, dice);
+
+            return {
+                ...prevState,
+                players: createEmptyPlayers(),
+                wall,
+                discards: [],
+                turn: banker,
+                state: 'ROLLING_DICE',
+                dice,
+                lastDiscard: null,
+                lastDiscardPlayer: -1,
+                lastDrawnUid: null,
+                message: "莊家擲骰開門中...",
+                validActions: [],
+                humanSkipped: false,
+                roundWind,
+                dealerCount,
+                banker,
+                lianZhuang,
+                playerMoney,
+                winInfo: null
+            };
+        }
+
         function gameReducer(state, action) {
             switch (action.type) {
-                case 'INIT_GAME': {
-                    const deck = generateDeck();
-                    const players = [
-                        { name: "玩家", tiles: [], flowers: [], openSets: [], discards: [], actionStatus: '' },
-                        { name: "電腦(右)", tiles: [], flowers: [], openSets: [], discards: [], actionStatus: '' },
-                        { name: "電腦(上)", tiles: [], flowers: [], openSets: [], discards: [], actionStatus: '' },
-                        { name: "電腦(左)", tiles: [], flowers: [], openSets: [], discards: [], actionStatus: '' },
-                    ];
+                case 'START_MATCH': {
+                    return startRoundState(state, { resetMatch: true });
+                }
 
-                    // Deal 16 tiles
-                    for (let i = 0; i < 16; i++) {
-                        players.forEach(p => {
-                            let tile = deck.pop();
-                            while (tile && (tile.key.startsWith('f') || tile.key.startsWith('s'))) {
-                                p.flowers.push(tile);
-                                tile = deck.pop();
-                            }
-                            if (tile) p.tiles.push(tile);
-                        });
+                case 'START_NEXT_ROUND': {
+                    return startRoundState(state, { resetMatch: false });
+                }
+
+                case 'FINISH_DICE_ROLL': {
+                    if (state.state !== 'ROLLING_DICE') return state;
+                    const sum = state.dice[0] + state.dice[1] + state.dice[2];
+                    return {
+                        ...state,
+                        state: 'DICE_RESULT',
+                        message: `擲出 ${sum} 點 · ${PLAYER_NAMES[state.wall.openWallIdx]}開門`
+                    };
+                }
+
+                case 'DEAL_FROM_WALL': {
+                    if (!state.wall) return state;
+                    const wall = cloneWall(state.wall);
+                    const players = createEmptyPlayers();
+
+                    // Deal 16 tiles each from head of the opened wall (starting from banker)
+                    for (let r = 0; r < 16; r++) {
+                        for (let offset = 0; offset < 4; offset++) {
+                            const pIdx = (state.banker + offset) % 4;
+                            const tile = drawFromWallHead(wall);
+                            if (tile) players[pIdx].tiles.push(tile);
+                        }
                     }
-                    // Sort
-                    players.forEach(p => p.tiles.sort((a, b) => a.key.localeCompare(b.key)));
+
+                    // Initial flower replacement (起手補花): draw replacements from TAIL end of wall
+                    for (let offset = 0; offset < 4; offset++) {
+                        const pIdx = (state.banker + offset) % 4;
+                        const p = players[pIdx];
+                        let hasFlower = true;
+                        while (hasFlower) {
+                            const fIdx = p.tiles.findIndex(isFlowerTile);
+                            if (fIdx === -1) {
+                                hasFlower = false;
+                            } else {
+                                const [flower] = p.tiles.splice(fIdx, 1);
+                                p.flowers.push(flower);
+                                const replacement = drawFromWallTail(wall);
+                                if (replacement) p.tiles.push(replacement);
+                            }
+                        }
+                        p.tiles.sort((a, b) => a.key.localeCompare(b.key));
+                    }
 
                     return {
                         ...state,
-                        deck,
+                        wall,
                         players,
-                        discards: [],
-                        turn: 0,
+                        turn: state.banker,
                         state: 'DRAW',
-                        lastDiscard: null,
-                        lastDiscardPlayer: -1,
-                        lastDrawnUid: null,
-                        message: "遊戲開始",
-                        validActions: [],
-                        humanSkipped: false,
-                        roundWind: 0,
-                        banker: 0,
-                        lianZhuang: 0,
-                        winInfo: null
+                        message: `${PLAYER_NAMES[state.banker]}（莊家）開局摸牌`
                     };
                 }
 
                 case 'DRAW_TILE': {
-                    if (state.deck.length === 0) {
-                        return { ...state, state: 'GAME_OVER', message: "流局 (牌山已空)", winInfo: null };
+                    if (!state.wall || state.wall.remaining <= DEAD_WALL_TILES) {
+                        return { ...state, state: 'GAME_OVER', message: "流局（鐵八墩臭莊）", winInfo: null };
                     }
 
-                    const newDeck = [...state.deck];
+                    const wall = cloneWall(state.wall);
                     const players = clonePlayers(state.players);
                     const p = players[state.turn];
 
-                    // Clear action statuses on new turn draw
                     players.forEach(pl => pl.actionStatus = '');
 
-                    let tile = newDeck.pop();
-                    // Handle flowers
-                    while (tile && (tile.key.startsWith('f') || tile.key.startsWith('s'))) {
+                    // Normal draw from wall HEAD
+                    let tile = drawFromWallHead(wall, p.name, '首端抓牌');
+                    let drewFlower = false;
+
+                    // If flower drawn, put in flowers and draw replacement from wall TAIL (respecting 鐵八墩)
+                    while (tile && isFlowerTile(tile)) {
+                        drewFlower = true;
                         p.flowers.push(tile);
-                        tile = newDeck.pop();
+                        p.actionStatus = '補花';
+                        if (wall.remaining <= DEAD_WALL_TILES) {
+                            return { ...state, wall, players, state: 'GAME_OVER', message: "流局（鐵八墩臭莊）", winInfo: null };
+                        }
+                        tile = drawFromWallTail(wall, p.name, '尾端補花');
                     }
 
                     if (!tile) {
-                        return { ...state, deck: newDeck, players, state: 'GAME_OVER', message: "流局 (無牌可補)", winInfo: null };
+                        return { ...state, wall, players, state: 'GAME_OVER', message: "流局（鐵八墩臭莊）", winInfo: null };
                     }
 
                     p.tiles.push(tile);
@@ -1250,15 +2333,18 @@
                         }
                         const kongs = getKongOptions(p.tiles, tile, true, p.openSets);
                         kongs.forEach(k => actions.push({ ...k, label: '槓' }));
-
-                        msg = actions.length > 0 ? "輪到你，可執行行動" : "輪到你出牌";
+                        if (actions.length > 0) {
+                            msg = "你的回合，有行動";
+                        } else {
+                            msg = drewFlower ? "尾端補花完成，請出牌" : "你的回合，請出牌";
+                        }
                     } else {
-                        msg = `${SEAT_ROLES[state.turn]} 摸牌`;
+                        msg = drewFlower ? `${p.name} 尾端補花` : `${p.name} 摸牌`;
                     }
 
                     return {
                         ...state,
-                        deck: newDeck,
+                        wall,
                         players,
                         lastDrawnUid: state.turn === 0 ? tile.uid : null,
                         state: 'DISCARD',
@@ -1285,7 +2371,7 @@
                         state: 'ACTION',
                         validActions: [],
                         humanSkipped: false,
-                        message: `${SEAT_ROLES[playerIdx]} 打出 ${getTileLabel(tile.key)}`
+                        message: `${p.name} 打出 ${getTileLabel(tile.key)}`
                     };
                 }
 
@@ -1303,9 +2389,9 @@
 
                     if (actionType === 'HU') {
                         p.actionStatus = '胡';
-
                         const isSelfDraw = (state.turn === playerIdx);
                         const winTile = isSelfDraw ? p.tiles[p.tiles.length - 1] : (targetTile || state.lastDiscard);
+                        const isLastPlayableTile = !!(state.wall && state.wall.remaining === DEAD_WALL_TILES);
 
                         const { total, reasons } = calculateTai(
                             p.tiles,
@@ -1316,21 +2402,35 @@
                             playerIdx,
                             state.banker,
                             state.lianZhuang,
-                            p.flowers
+                            p.flowers,
+                            state.wall ? state.wall.lastDrawSource : 'HEAD',
+                            isLastPlayableTile
+                        );
+
+                        const { nextMoney, deltas } = settleMoney(
+                            state.playerMoney,
+                            playerIdx,
+                            isSelfDraw,
+                            state.lastDiscardPlayer,
+                            total,
+                            state.banker,
+                            state.lianZhuang
                         );
 
                         return {
                             ...state,
                             players,
+                            playerMoney: nextMoney,
                             state: 'GAME_OVER',
                             validActions: [],
-                            winInfo: { winnerIdx: playerIdx, isSelfDraw, total, reasons, winTile },
+                            winInfo: { winnerIdx: playerIdx, isSelfDraw, total, reasons, winTile, deltas },
+                            lastActionEvent: { seq: (state.lastActionEvent?.seq || 0) + 1, playerIdx, actionType: 'HU', isSelfDraw },
                             message: `${p.name} 胡牌! ${reasons.join(" ")} 共${total}台`
                         };
                     }
 
                     if (actionType === 'KONG') {
-                        let newDeck = [...state.deck];
+                        const wall = cloneWall(state.wall);
 
                         if (kongType === 'MING_GANG') {
                             p.actionStatus = '槓';
@@ -1355,18 +2455,23 @@
                             }
                         }
 
-                        // Sort existing hand before appending replacement draw so newly drawn tile is clearly last
                         p.tiles.sort((a, b) => a.key.localeCompare(b.key));
 
-                        // Draw replacement (handle flowers on Kong replacement too)
-                        let replacement = newDeck.pop();
-                        while (replacement && (replacement.key.startsWith('f') || replacement.key.startsWith('s'))) {
+                        // Kong replacement ALWAYS draws from wall TAIL end (牌山尾端), respecting 鐵八墩
+                        if (wall.remaining <= DEAD_WALL_TILES) {
+                            return { ...state, players, wall, discards: newDiscards, state: 'GAME_OVER', message: "流局（鐵八墩臭莊）", winInfo: null };
+                        }
+                        let replacement = drawFromWallTail(wall, p.name, '尾端補槓');
+                        while (replacement && isFlowerTile(replacement)) {
                             p.flowers.push(replacement);
-                            replacement = newDeck.pop();
+                            if (wall.remaining <= DEAD_WALL_TILES) {
+                                return { ...state, players, wall, discards: newDiscards, state: 'GAME_OVER', message: "流局（鐵八墩臭莊）", winInfo: null };
+                            }
+                            replacement = drawFromWallTail(wall, p.name, '尾端補花');
                         }
 
                         if (!replacement) {
-                            return { ...state, players, deck: newDeck, discards: newDiscards, state: 'GAME_OVER', message: "流局 (補槓無牌)", winInfo: null };
+                            return { ...state, players, wall, discards: newDiscards, state: 'GAME_OVER', message: "流局（鐵八墩臭莊）", winInfo: null };
                         }
 
                         p.tiles.push(replacement);
@@ -1374,14 +2479,15 @@
                         return {
                             ...state,
                             players,
-                            deck: newDeck,
+                            wall,
                             discards: newDiscards,
                             turn: playerIdx,
                             lastDrawnUid: playerIdx === 0 ? replacement.uid : null,
                             state: 'DISCARD',
-                            message: `${SEAT_ROLES[playerIdx]} 槓牌補摸`,
+                            message: `${p.name} 槓！（尾端補牌）`,
                             validActions: [],
-                            humanSkipped: false
+                            humanSkipped: false,
+                            lastActionEvent: { seq: (state.lastActionEvent?.seq || 0) + 1, playerIdx, actionType: 'KONG', isSelfDraw: false }
                         };
                     } else if (actionType === 'PON') {
                         p.actionStatus = '碰';
@@ -1415,7 +2521,8 @@
                         state: 'DISCARD',
                         validActions: [],
                         humanSkipped: false,
-                        message: `${SEAT_ROLES[playerIdx]} ${actionType === 'PON' ? '碰' : '吃'}！請出牌`
+                        lastActionEvent: { seq: (state.lastActionEvent?.seq || 0) + 1, playerIdx, actionType, isSelfDraw: false },
+                        message: `${p.name} ${actionType === 'PON' ? '碰' : '吃'}!`
                     };
                 }
 
@@ -1442,42 +2549,94 @@
             }
         }
 
-        // --- Main App Component ---
+        // --- Main App ---
 
         const MahjongGame = () => {
             const [state, dispatch] = useReducer(gameReducer, initialState);
             const [selectedUid, setSelectedUid] = useState(null);
-            const { isPortrait } = useViewport();
+            const [soundEnabled, setSoundEnabled] = useState(true);
+            const lastSpokenSeqRef = useRef(0);
+            const lastDiscardUidRef = useRef(null);
+            const isPortrait = useIsPortrait();
 
-            // Init Game
             useEffect(() => {
-                dispatch({ type: 'INIT_GAME' });
+                dispatch({ type: 'START_MATCH' });
             }, []);
 
-            // Clear selected tile whenever it is no longer human's discard phase
+            // Unlock browser AudioContext & load voices on first user gesture
+            useEffect(() => {
+                const handleUnlock = () => SoundEngine.unlock();
+                window.addEventListener('pointerdown', handleUnlock, { passive: true });
+                window.addEventListener('keydown', handleUnlock, { passive: true });
+                return () => {
+                    window.removeEventListener('pointerdown', handleUnlock);
+                    window.removeEventListener('keydown', handleUnlock);
+                };
+            }, []);
+
+            useEffect(() => {
+                SoundEngine.setEnabled(soundEnabled);
+            }, [soundEnabled]);
+
+            // Dice roll sound
+            useEffect(() => {
+                if (state.state === 'ROLLING_DICE') {
+                    SoundEngine.playDiceRoll();
+                }
+            }, [state.state, state.dice]);
+
+            // Discard tile clack sound (for both human & AI discards)
+            useEffect(() => {
+                if (state.lastDiscard && state.lastDiscard.uid !== lastDiscardUidRef.current) {
+                    lastDiscardUidRef.current = state.lastDiscard.uid;
+                    SoundEngine.playTileClack(1.0);
+                } else if (!state.lastDiscard) {
+                    lastDiscardUidRef.current = null;
+                }
+            }, [state.lastDiscard]);
+
+            // 4-player (2M/2F) voice calls for 吃 / 碰 / 槓 / 胡
+            useEffect(() => {
+                const ev = state.lastActionEvent;
+                if (ev && ev.seq !== lastSpokenSeqRef.current) {
+                    lastSpokenSeqRef.current = ev.seq;
+                    SoundEngine.speakAction(ev.playerIdx, ev.actionType, ev.isSelfDraw);
+                }
+            }, [state.lastActionEvent]);
+
             useEffect(() => {
                 if (state.state !== 'DISCARD' || state.turn !== 0) {
                     setSelectedUid(null);
                 }
             }, [state.state, state.turn]);
 
-            // Game Loop Effect
             useEffect(() => {
-                if (state.state === 'GAME_OVER' || state.players.length === 0) return;
+                if (state.state === 'GAME_OVER' || state.state === 'START') return;
 
                 let timer;
+
+                if (state.state === 'ROLLING_DICE') {
+                    timer = setTimeout(() => {
+                        dispatch({ type: 'FINISH_DICE_ROLL' });
+                    }, 1150);
+                    return () => clearTimeout(timer);
+                }
+
+                if (state.state === 'DICE_RESULT') {
+                    timer = setTimeout(() => {
+                        dispatch({ type: 'DEAL_FROM_WALL' });
+                    }, 1150);
+                    return () => clearTimeout(timer);
+                }
+
                 const currentPlayer = state.players[state.turn];
                 const isHuman = state.turn === 0;
 
-                // --- PHASE: DRAW ---
                 if (state.state === 'DRAW') {
                     timer = setTimeout(() => {
                         dispatch({ type: 'DRAW_TILE' });
                     }, 450);
-                }
-
-                // --- PHASE: DISCARD ---
-                else if (state.state === 'DISCARD') {
+                } else if (state.state === 'DISCARD') {
                     if (isHuman) {
                         if (state.validActions.length === 0 && !state.humanSkipped) {
                             const canHu = checkRegularWin(currentPlayer.tiles.map(t => t.key));
@@ -1502,14 +2661,10 @@
                             }
                         }, 900);
                     }
-                }
-
-                // --- PHASE: ACTION ---
-                else if (state.state === 'ACTION') {
+                } else if (state.state === 'ACTION') {
                     const discard = state.lastDiscard;
                     if (!discard) return;
 
-                    // 1. Check Human (Player 0)
                     if (state.lastDiscardPlayer !== 0 && !state.humanSkipped) {
                         const p0 = state.players[0];
                         const possibleActions = [];
@@ -1526,7 +2681,6 @@
                             possibleActions.push({ type: 'PON', label: '碰', targetTile: discard });
                         }
 
-                        // Chi (Only if from Left Player i.e. Player 3)
                         if (state.lastDiscardPlayer === 3) {
                             const chiOpts = getChiOptions(p0.tiles, discard);
                             chiOpts.forEach(opt => {
@@ -1540,7 +2694,6 @@
                         }
                     }
 
-                    // 2. AI Checks
                     timer = setTimeout(() => {
                         let bestAction = null;
                         let bestPlayerIdx = -1;
@@ -1590,27 +2743,28 @@
                         } else {
                             dispatch({ type: 'NEXT_TURN' });
                         }
-                    }, 700);
+                    }, 750);
                 }
 
                 return () => clearTimeout(timer);
             }, [state.state, state.turn, state.lastDiscard, state.players, state.validActions.length, state.humanSkipped]);
 
-            // --- Handlers ---
-
             const canHumanDiscard = state.state === 'DISCARD' && state.turn === 0;
 
             const handleDiscard = (tile) => {
                 if (!canHumanDiscard || !tile) return;
+                SoundEngine.unlock();
                 setSelectedUid(null);
                 dispatch({ type: 'DISCARD_TILE', playerIdx: 0, tile });
             };
 
-            const handleTileTap = (tile) => {
+            const handlePortraitTileTap = (tile) => {
                 if (!canHumanDiscard) return;
+                SoundEngine.unlock();
                 if (selectedUid === tile.uid) {
                     handleDiscard(tile);
                 } else {
+                    SoundEngine.playTileSelect();
                     setSelectedUid(tile.uid);
                 }
             };
@@ -1639,196 +2793,273 @@
                 }
             };
 
-            const handleRestart = () => {
+            const handleNextRound = () => {
                 setSelectedUid(null);
-                dispatch({ type: 'INIT_GAME' });
+                dispatch({ type: 'START_NEXT_ROUND' });
             };
 
-            const showActionBar =
+            const handleResetMatch = () => {
+                setSelectedUid(null);
+                dispatch({ type: 'START_MATCH' });
+            };
+
+            const showActions =
                 (state.state === 'ACTION' && state.validActions.length > 0 && state.lastDiscardPlayer !== 0) ||
                 (state.state === 'DISCARD' && state.turn === 0 && state.validActions.length > 0);
 
             const actionTargetTile =
                 state.state === 'ACTION' && state.lastDiscardPlayer !== 0 ? state.lastDiscard : null;
 
-            if (state.players.length < 4) return null;
+            const remainingTiles = state.wall ? state.wall.remaining : 0;
+            const playableRemaining = getPlayableRemaining(state.wall);
+            const roundLabel = getRoundLabel(state.roundWind, state.dealerCount, state.lianZhuang);
+            const showDiceOverlay = state.state === 'ROLLING_DICE' || state.state === 'DICE_RESULT';
 
-            const humanPlayer = state.players[0];
-            const rightPlayer = state.players[1];
-            const topPlayer = state.players[2];
-            const leftPlayer = state.players[3];
-
-            // --- Portrait Layout (Mobile-First) ---
+            // --- PORTRAIT MODE (Approved 4-Sided Layout) ---
             if (isPortrait) {
                 return (
-                    <div className="w-full h-[100dvh] mahjong-felt flex flex-col overflow-hidden select-none text-white">
-                        {/* Top Header Bar */}
-                        <header className="shrink-0 safe-top px-2.5 pb-1.5 bg-black/30 border-b border-amber-200/15 flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5 shrink-0">
-                                <span className="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-300/35 text-amber-200 text-xs font-bold">
-                                    東風局
-                                </span>
-                                <span className="px-2 py-0.5 rounded-md bg-white/10 text-emerald-100 text-xs font-semibold tabular-nums">
-                                    餘 {state.deck.length} 張
-                                </span>
-                            </div>
-
-                            <div className="text-xs font-bold truncate text-center flex-1">
-                                <span className={canHumanDiscard ? 'text-amber-300' : 'text-emerald-100/85'}>
-                                    {state.message}
-                                </span>
-                            </div>
-
-                            <button
-                                type="button"
-                                onClick={handleRestart}
-                                className="touch-target shrink-0 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 active:scale-95 text-xs font-bold text-emerald-50 border border-white/15 transition-transform"
-                            >
-                                新局
-                            </button>
-                        </header>
-
-                        {/* Spatial 3-Opponent Area */}
-                        <section className="shrink-0 px-2 pt-1.5 pb-1 flex flex-col gap-1.5" aria-label="對手狀態">
-                            <PortraitOpponentCard
-                                player={topPlayer}
-                                seatIdx={2}
-                                isTurn={state.turn === 2}
+                    <div className="w-full h-[100dvh] bg-[#1a3c26] p-1 overflow-hidden relative font-sans select-none flex flex-col">
+                        <div className="flex-1 min-h-0 rounded-2xl border-[4px] border-[#5c3a21] bg-[#2d5a3f] shadow-2xl relative overflow-hidden flex flex-col text-white">
+                            <div
+                                className="absolute inset-0 opacity-15 pointer-events-none"
+                                style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '16px 16px' }}
                             />
-                            <div className="grid grid-cols-2 gap-1.5">
-                                <PortraitOpponentCard
-                                    player={leftPlayer}
-                                    seatIdx={3}
+
+                            {/* Top Info Strip */}
+                            <header className="relative z-10 shrink-0 safe-top px-2.5 pb-1 bg-black/25 border-b border-white/10 flex items-center justify-between gap-2 text-[11px]">
+                                <div className="flex items-center gap-1.5 shrink-0 font-mono text-white/85">
+                                    <span className="font-sans font-bold text-yellow-200">{roundLabel}</span>
+                                    <span>·</span>
+                                    <span title={`牌山總餘 ${remainingTiles} 張（含鐵八墩 ${DEAD_WALL_TILES} 張）`}>可抓 {playableRemaining}</span>
+                                </div>
+                                <div className="truncate font-bold text-center flex-1">
+                                    <span className={canHumanDiscard ? 'text-yellow-300' : 'text-white/80'}>
+                                        {state.message}
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            SoundEngine.unlock();
+                                            setSoundEnabled(v => !v);
+                                        }}
+                                        aria-label={soundEnabled ? '關閉音效' : '開啟音效'}
+                                        title={soundEnabled ? '音效開（含四家語音）' : '已靜音'}
+                                        className="touch-target px-1.5 py-0.5 rounded bg-black/40 border border-white/20 text-white/90 font-bold active:scale-95"
+                                    >
+                                        {soundEnabled ? '🔊' : '🔇'}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleResetMatch}
+                                        className="touch-target px-2 py-0.5 rounded bg-black/40 border border-white/20 text-white/90 font-bold active:scale-95"
+                                    >
+                                        新局
+                                    </button>
+                                </div>
+                            </header>
+
+                            {/* Top Opponent */}
+                            <div className="relative z-10 shrink-0">
+                                <PortraitTopPlayer
+                                    player={state.players[2]}
+                                    isTurn={state.turn === 2}
+                                    seatWind={getSeatWind(2, state.banker)}
+                                    isBanker={state.banker === 2}
+                                    money={state.playerMoney[2]}
+                                />
+                            </div>
+
+                            {/* Middle Band: Left | Discard Mat | Right */}
+                            <main className="relative z-10 flex-1 min-h-0 flex items-stretch gap-1 px-1 py-0.5">
+                                <PortraitSidePlayer
+                                    player={state.players[3]}
                                     isTurn={state.turn === 3}
-                                    compact
+                                    side="left"
+                                    seatWind={getSeatWind(3, state.banker)}
+                                    isBanker={state.banker === 3}
+                                    money={state.playerMoney[3]}
                                 />
-                                <PortraitOpponentCard
-                                    player={rightPlayer}
-                                    seatIdx={1}
+
+                                <PortraitDiscardMat
+                                    discards={state.discards}
+                                    lastDiscard={state.lastDiscard}
+                                    lastDiscardPlayer={state.lastDiscardPlayer}
+                                    players={state.players}
+                                    wall={state.wall}
+                                />
+
+                                <PortraitSidePlayer
+                                    player={state.players[1]}
                                     isTurn={state.turn === 1}
-                                    compact
+                                    side="right"
+                                    seatWind={getSeatWind(1, state.banker)}
+                                    isBanker={state.banker === 1}
+                                    money={state.playerMoney[1]}
+                                />
+                            </main>
+
+                            {showActions && (
+                                <div className="relative z-30">
+                                    <PortraitActionBar
+                                        actions={state.validActions}
+                                        targetTile={actionTargetTile}
+                                        onAction={handleAction}
+                                    />
+                                </div>
+                            )}
+
+                            <div className="relative z-20">
+                                <PortraitHumanDock
+                                    player={state.players[0]}
+                                    isTurn={state.turn === 0}
+                                    canDiscard={canHumanDiscard}
+                                    lastDrawnUid={state.lastDrawnUid}
+                                    selectedUid={selectedUid}
+                                    onTileTap={handlePortraitTileTap}
+                                    onConfirmDiscard={handleDiscard}
+                                    seatWind={getSeatWind(0, state.banker)}
+                                    isBanker={state.banker === 0}
+                                    money={state.playerMoney[0]}
                                 />
                             </div>
-                        </section>
 
-                        {/* Center Discard Pond */}
-                        <main className="flex-1 min-h-0 px-2 py-1 flex flex-col">
-                            <DiscardPond
-                                discards={state.discards}
-                                lastDiscard={state.lastDiscard}
-                                lastDiscardPlayer={state.lastDiscardPlayer}
-                                players={state.players}
-                                isPortrait={true}
-                            />
-                        </main>
-
-                        {/* Action Panel (Docked cleanly right above human hand) */}
-                        {showActionBar && (
-                            <ActionBar
-                                actions={state.validActions}
-                                targetTile={actionTargetTile}
-                                onAction={handleAction}
-                                isPortrait={true}
-                            />
-                        )}
-
-                        {/* Human Player Hand Dock */}
-                        <HumanHandDock
-                            player={humanPlayer}
-                            isTurn={state.turn === 0}
-                            canDiscard={canHumanDiscard}
-                            lastDrawnUid={state.lastDrawnUid}
-                            selectedUid={selectedUid}
-                            onTileTap={handleTileTap}
-                            onConfirmDiscard={handleDiscard}
-                            isPortrait={true}
-                        />
+                            {showDiceOverlay && state.wall && (
+                                <DiceRollOverlay
+                                    dice={state.dice}
+                                    rolling={state.state === 'ROLLING_DICE'}
+                                    bankerIdx={state.banker}
+                                    openWallIdx={state.wall.openWallIdx}
+                                    roundLabel={roundLabel}
+                                    onSkip={() => dispatch({ type: 'DEAL_FROM_WALL' })}
+                                />
+                            )}
+                        </div>
 
                         {state.state === 'GAME_OVER' && (
-                            <GameOverModal state={state} onRestart={handleRestart} />
+                            <GameOverModal state={state} onNextRound={handleNextRound} onResetMatch={handleResetMatch} />
                         )}
                     </div>
                 );
             }
 
-            // --- Desktop / Landscape Table Layout ---
+            // --- LANDSCAPE MODE (Classic 4-Sided Layout + Visible 4-Sided 牌山 + 鐵八墩 + Wind/Money/Dice) ---
             return (
-                <div className="w-full h-[100dvh] bg-[#162e20] p-2 sm:p-3 overflow-hidden select-none text-white flex flex-col">
-                    <div className="relative flex-1 min-h-0 rounded-2xl border-[6px] border-[#5a361d] mahjong-felt shadow-2xl flex flex-col overflow-hidden">
-                        {/* Top Bar */}
-                        <header className="shrink-0 px-4 py-2 flex items-center justify-between bg-black/20 border-b border-white/10">
-                            <div className="flex items-center gap-2">
-                                <span className="px-2.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-300/35 text-amber-200 text-xs font-bold">
-                                    東風局
-                                </span>
-                                <span className="px-2.5 py-0.5 rounded-md bg-white/10 text-emerald-100 text-xs font-semibold tabular-nums">
-                                    剩餘牌山：{state.deck.length} 張
-                                </span>
-                            </div>
-                            <div className="text-sm font-bold">
-                                <span className={canHumanDiscard ? 'text-amber-300' : 'text-emerald-100/90'}>
-                                    {state.message}
-                                </span>
-                            </div>
-                            <button
-                                type="button"
-                                onClick={handleRestart}
-                                className="touch-target px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white border border-white/15 transition"
-                            >
-                                重新開局
-                            </button>
-                        </header>
+                <div className="w-full h-[100dvh] bg-[#1a3c26] overflow-hidden relative font-sans select-none">
+                    <div className="absolute inset-[1vh] rounded-[3vh] border-[1.2vh] border-[#5c3a21] bg-[#2d5a3f] shadow-2xl overflow-hidden">
+                        {/* Felt Texture Overlay */}
+                        <div
+                            className="absolute inset-0 opacity-20 pointer-events-none"
+                            style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '2vh 2vh' }}
+                        />
 
-                        {/* Top Opponent */}
-                        <div className="shrink-0 pt-2 px-4 flex justify-center">
-                            <DesktopOpponent player={topPlayer} seatIdx={2} isTurn={state.turn === 2} />
+                        {/* Top-Left Round Wind & Live Wall Status HUD */}
+                        <div className="absolute top-[1.8vh] left-[1.8vh] z-30 bg-black/55 backdrop-blur-sm border border-amber-300/35 rounded-xl px-3 py-2 text-white shadow-lg space-y-1 max-w-[275px]">
+                            <div className="flex items-center gap-1.5">
+                                <span className="text-sm font-black text-amber-300 tracking-wide">{roundLabel}</span>
+                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-emerald-100 font-mono">
+                                    底{BASE_SCORE}/台{TAI_SCORE}
+                                </span>
+                            </div>
+                            <div className="text-[11px] font-mono text-white/90 flex items-center gap-1.5 flex-wrap">
+                                <span>可抓 <strong className={playableRemaining <= 8 ? 'text-rose-300' : 'text-amber-300'}>{playableRemaining}</strong> 張</span>
+                                <span className="text-white/40">·</span>
+                                <span className="text-[10px] text-rose-200/95">鐵八墩 {DEAD_WALL_TILES}</span>
+                                {state.wall && (
+                                    <span className="text-[10px] text-white/65">
+                                        (首{state.wall.headTaken}/尾{state.wall.tailTaken})
+                                    </span>
+                                )}
+                            </div>
+                            {state.wall && (
+                                <div className="text-[10px] text-white/85 flex items-center gap-1.5 flex-wrap">
+                                    <span className="px-1.5 py-[0.5px] rounded bg-amber-400/20 border border-amber-300/40 text-amber-200 font-bold">
+                                        骰{state.wall.diceSum} · {PLAYER_NAMES[state.wall.openWallIdx]}開門
+                                    </span>
+                                    {state.wall.lastDrawInfo && (
+                                        <span
+                                            className={`px-1.5 py-[0.5px] rounded font-bold ${
+                                                state.wall.lastDrawInfo.source === 'TAIL'
+                                                    ? 'bg-sky-500/25 border border-sky-300/45 text-sky-200'
+                                                    : 'bg-emerald-500/25 border border-emerald-300/35 text-emerald-200'
+                                            }`}
+                                        >
+                                            {state.wall.lastDrawInfo.actor} {state.wall.lastDrawInfo.reason}
+                                        </span>
+                                    )}
+                                </div>
+                            )}
+                            <div className="flex items-center gap-2 text-[10px] text-white/75 pt-0.5 border-t border-white/10 flex-wrap">
+                                <span className="flex items-center gap-1">
+                                    <span className="px-1 rounded bg-amber-400 text-stone-950 text-[8px] font-black leading-tight">抓</span> 首端
+                                </span>
+                                <span className="flex items-center gap-1">
+                                    <span className="px-1 rounded bg-sky-400 text-stone-950 text-[8px] font-black leading-tight">尾</span> 補花/槓
+                                </span>
+                                <span className="flex items-center gap-1">
+                                    <span className="w-2.5 h-2.5 rounded-[2px] bg-[#c74238] border border-[#f5efe0] inline-block" /> 鐵八墩
+                                </span>
+                            </div>
                         </div>
 
-                        {/* Middle Row: Left Opponent - Center Discard Pond - Right Opponent */}
-                        <main className="flex-1 min-h-0 px-3 py-2 flex items-center gap-3">
-                            <div className="shrink-0 flex items-center">
-                                <DesktopOpponent player={leftPlayer} seatIdx={3} isTurn={state.turn === 3} />
-                            </div>
+                        {/* Top-Right Sound Toggle & Reset Buttons */}
+                        <div className="absolute top-[2vh] right-[2vh] z-30 flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    SoundEngine.unlock();
+                                    setSoundEnabled(v => !v);
+                                }}
+                                title={soundEnabled ? '音效與語音已開啟（兩男兩女）' : '已靜音'}
+                                className="touch-target px-3 py-1.5 rounded-xl bg-black/45 hover:bg-black/65 border border-white/20 text-white text-xs font-bold shadow-md transition active:scale-95"
+                            >
+                                {soundEnabled ? '🔊 音效開' : '🔇 靜音'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleResetMatch}
+                                className="touch-target px-3 py-1.5 rounded-xl bg-black/45 hover:bg-black/65 border border-white/20 text-white text-xs font-bold shadow-md transition active:scale-95"
+                            >
+                                重新擲骰
+                            </button>
+                        </div>
 
-                            <div className="flex-1 min-w-0 h-full max-w-4xl mx-auto">
-                                <DiscardPond
-                                    discards={state.discards}
-                                    lastDiscard={state.lastDiscard}
-                                    lastDiscardPlayer={state.lastDiscardPlayer}
-                                    players={state.players}
-                                    isPortrait={false}
-                                />
-                            </div>
+                        {/* Concentric Center Arena: Nameplates + 4-Sided 牌山 + Center Discard Mat */}
+                        <LandscapeTableArena state={state} />
 
-                            <div className="shrink-0 flex items-center">
-                                <DesktopOpponent player={rightPlayer} seatIdx={1} isTurn={state.turn === 1} />
-                            </div>
-                        </main>
+                        {/* Outer 4 Players' Hands */}
+                        {state.players.map((p, i) => (
+                            <LandscapePlayerHand
+                                key={i}
+                                player={p}
+                                position={i}
+                                isTurn={state.turn === i}
+                                onDiscard={handleDiscard}
+                                lastDrawnUid={state.lastDrawnUid}
+                            />
+                        ))}
 
-                        {/* Floating Action Bar */}
-                        {showActionBar && (
-                            <ActionBar
-                                actions={state.validActions}
-                                targetTile={actionTargetTile}
-                                onAction={handleAction}
-                                isPortrait={false}
+                        {/* Action Panel */}
+                        {showActions ? (
+                            <ActionPanel actions={state.validActions} onAction={handleAction} />
+                        ) : null}
+
+                        {/* Dice Roll Animation Overlay */}
+                        {showDiceOverlay && state.wall && (
+                            <DiceRollOverlay
+                                dice={state.dice}
+                                rolling={state.state === 'ROLLING_DICE'}
+                                bankerIdx={state.banker}
+                                openWallIdx={state.wall.openWallIdx}
+                                roundLabel={roundLabel}
+                                onSkip={() => dispatch({ type: 'DEAL_FROM_WALL' })}
                             />
                         )}
 
-                        {/* Bottom Human Player Dock */}
-                        <HumanHandDock
-                            player={humanPlayer}
-                            isTurn={state.turn === 0}
-                            canDiscard={canHumanDiscard}
-                            lastDrawnUid={state.lastDrawnUid}
-                            selectedUid={selectedUid}
-                            onTileTap={handleTileTap}
-                            onConfirmDiscard={handleDiscard}
-                            isPortrait={false}
-                        />
-
+                        {/* Game Over Settlement Modal */}
                         {state.state === 'GAME_OVER' && (
-                            <GameOverModal state={state} onRestart={handleRestart} />
+                            <GameOverModal state={state} onNextRound={handleNextRound} onResetMatch={handleResetMatch} />
                         )}
                     </div>
                 </div>
