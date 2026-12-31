@@ -1003,6 +1003,620 @@
             return { nextMoney, deltas };
         }
 
+        // =====================================================================
+        // --- SMART TAIWANESE 16-TILE MAHJONG AI ENGINE ---
+        // (Exact Shanten + Public-Info Ukeire + Value/Flush Heuristics + Defense)
+        // =====================================================================
+
+        const MahjongAI = (() => {
+            const ALL_KEYS = [];
+            ['c', 'b', 'd'].forEach(s => {
+                for (let n = 1; n <= 9; n++) ALL_KEYS.push(`${s}${n}`);
+            });
+            ['w1', 'w2', 'w3', 'w4', 'h5', 'h6', 'h7'].forEach(k => ALL_KEYS.push(k));
+
+            const KEY_TO_IDX = {};
+            ALL_KEYS.forEach((k, i) => { KEY_TO_IDX[k] = i; });
+
+            const suitMemo = new Map();
+
+            function analyzeSuit(counts, offset) {
+                let key = 0;
+                for (let i = 0; i < 9; i++) {
+                    key = key * 5 + counts[offset + i];
+                }
+                const cached = suitMemo.get(key);
+                if (cached) return cached;
+
+                const best = [-1, -1, -1, -1, -1, -1];
+                const s = [
+                    counts[offset], counts[offset + 1], counts[offset + 2],
+                    counts[offset + 3], counts[offset + 4], counts[offset + 5],
+                    counts[offset + 6], counts[offset + 7], counts[offset + 8]
+                ];
+
+                function dfs(idx, melds, taatsu) {
+                    while (idx < 9 && s[idx] === 0) idx++;
+                    if (idx === 9) {
+                        if (melds <= 5 && taatsu > best[melds]) {
+                            best[melds] = taatsu;
+                        }
+                        return;
+                    }
+                    if (s[idx] >= 3) {
+                        s[idx] -= 3;
+                        dfs(idx, melds + 1, taatsu);
+                        s[idx] += 3;
+                    }
+                    if (idx <= 6 && s[idx + 1] > 0 && s[idx + 2] > 0) {
+                        s[idx]--; s[idx + 1]--; s[idx + 2]--;
+                        dfs(idx, melds + 1, taatsu);
+                        s[idx]++; s[idx + 1]++; s[idx + 2]++;
+                    }
+                    if (s[idx] >= 2) {
+                        s[idx] -= 2;
+                        dfs(idx, melds, taatsu + 1);
+                        s[idx] += 2;
+                    }
+                    if (idx <= 7 && s[idx + 1] > 0) {
+                        s[idx]--; s[idx + 1]--;
+                        dfs(idx, melds, taatsu + 1);
+                        s[idx]++; s[idx + 1]++;
+                    }
+                    if (idx <= 6 && s[idx + 2] > 0) {
+                        s[idx]--; s[idx + 2]--;
+                        dfs(idx, melds, taatsu + 1);
+                        s[idx]++; s[idx + 2]++;
+                    }
+                    dfs(idx + 1, melds, taatsu);
+                }
+
+                dfs(0, 0, 0);
+
+                const pairs = [];
+                for (let m = 0; m <= 5; m++) {
+                    if (best[m] >= 0) pairs.push([m, best[m]]);
+                }
+                if (suitMemo.size > 50000) suitMemo.clear();
+                suitMemo.set(key, pairs);
+                return pairs;
+            }
+
+            function evalNoPair(counts, neededMelds) {
+                const p0 = analyzeSuit(counts, 0);
+                const p1 = analyzeSuit(counts, 9);
+                const p2 = analyzeSuit(counts, 18);
+
+                let hM = 0;
+                let hT = 0;
+                for (let i = 27; i < 34; i++) {
+                    if (counts[i] >= 3) hM++;
+                    else if (counts[i] === 2) hT++;
+                }
+
+                let maxProgress = 0;
+                for (let a = 0; a < p0.length; a++) {
+                    const m0 = p0[a][0], t0 = p0[a][1];
+                    for (let b = 0; b < p1.length; b++) {
+                        const m1 = p1[b][0], t1 = p1[b][1];
+                        for (let c = 0; c < p2.length; c++) {
+                            const m = Math.min(neededMelds, m0 + m1 + p2[c][0] + hM);
+                            const t = Math.min(neededMelds - m, t0 + t1 + p2[c][1] + hT);
+                            const prog = 2 * m + t;
+                            if (prog > maxProgress) maxProgress = prog;
+                        }
+                    }
+                }
+                return 2 * neededMelds - maxProgress;
+            }
+
+            function computeShantenCounts(counts, openMeldCount) {
+                const neededMelds = Math.max(0, 5 - openMeldCount);
+                let bestSh = evalNoPair(counts, neededMelds);
+                for (let i = 0; i < 34; i++) {
+                    if (counts[i] >= 2) {
+                        counts[i] -= 2;
+                        const sh = evalNoPair(counts, neededMelds) - 1;
+                        counts[i] += 2;
+                        if (sh < bestSh) bestSh = sh;
+                    }
+                }
+                return bestSh;
+            }
+
+            function tilesToCounts(tiles) {
+                const counts = new Int8Array(34);
+                for (let i = 0; i < tiles.length; i++) {
+                    const idx = KEY_TO_IDX[tiles[i].key];
+                    if (idx !== undefined) counts[idx]++;
+                }
+                return counts;
+            }
+
+            // Build public visible tile counts (AI's own hand + all open sets + table discards — never peeks at hidden hands)
+            function buildPublicInfo(state, playerIdx) {
+                const visible = new Int8Array(34);
+                const discardedSet = new Int8Array(34);
+                const recentDiscarded = new Int8Array(34);
+                const threatDiscards = new Int8Array(34);
+
+                const p = state.players[playerIdx];
+                for (let i = 0; i < p.tiles.length; i++) {
+                    const idx = KEY_TO_IDX[p.tiles[i].key];
+                    if (idx !== undefined) visible[idx]++;
+                }
+
+                let maxOppOpenMelds = 0;
+                for (let pi = 0; pi < state.players.length; pi++) {
+                    const pl = state.players[pi];
+                    if (pi !== playerIdx && pl.openSets.length > maxOppOpenMelds) {
+                        maxOppOpenMelds = pl.openSets.length;
+                    }
+                    for (let s = 0; s < pl.openSets.length; s++) {
+                        const set = pl.openSets[s];
+                        for (let t = 0; t < set.length; t++) {
+                            const idx = KEY_TO_IDX[set[t].key];
+                            if (idx !== undefined) visible[idx]++;
+                        }
+                    }
+                    if (pi !== playerIdx && pl.openSets.length >= 2) {
+                        for (let d = 0; d < pl.discards.length; d++) {
+                            const idx = KEY_TO_IDX[pl.discards[d].key];
+                            if (idx !== undefined) threatDiscards[idx] = 1;
+                        }
+                    }
+                }
+
+                const totalDiscards = state.discards.length;
+                for (let i = 0; i < totalDiscards; i++) {
+                    const idx = KEY_TO_IDX[state.discards[i].key];
+                    if (idx !== undefined) {
+                        visible[idx]++;
+                        discardedSet[idx] = 1;
+                        if (i >= totalDiscards - 8) recentDiscarded[idx] = 1;
+                    }
+                }
+
+                const remaining = new Int8Array(34);
+                for (let i = 0; i < 34; i++) {
+                    remaining[i] = Math.max(0, 4 - visible[i]);
+                }
+
+                const playableRem = state.wall ? getPlayableRemaining(state.wall) : 40;
+                // Threat rises late in the round or when opponents show multiple open sets
+                const lateFactor = Math.max(0, Math.min(1, (36 - playableRem) / 30));
+                const meldFactor = maxOppOpenMelds >= 3 ? 0.9 : maxOppOpenMelds === 2 ? 0.5 : maxOppOpenMelds === 1 ? 0.2 : 0;
+                const threat = Math.min(1, lateFactor * 0.65 + meldFactor * 0.55);
+
+                return { visible, remaining, discardedSet, recentDiscarded, threatDiscards, playableRem, maxOppOpenMelds, threat };
+            }
+
+            function getValueHonorMask(state, playerIdx) {
+                const mask = new Int8Array(34);
+                mask[31] = 1; // h5 紅中
+                mask[32] = 1; // h6 發財
+                mask[33] = 1; // h7 白板
+                const roundWindIdx = 27 + (state.roundWind % 4);
+                const seatWindIdx = 27 + ((playerIdx - state.banker + 4) % 4);
+                mask[roundWindIdx] = 1;
+                mask[seatWindIdx] = 1;
+                return mask;
+            }
+
+            // Detect dominant suit for 混一色 / 清一色 pursuit
+            function getFlushProfile(player) {
+                const suitTotals = [0, 0, 0];
+                let honorTotal = 0;
+                let total = 0;
+
+                const tally = (key) => {
+                    const idx = KEY_TO_IDX[key];
+                    if (idx === undefined) return;
+                    total++;
+                    if (idx < 27) suitTotals[Math.floor(idx / 9)]++;
+                    else honorTotal++;
+                };
+
+                player.tiles.forEach(t => tally(t.key));
+                player.openSets.forEach(set => set.forEach(t => tally(t.key)));
+
+                let bestSuit = 0;
+                if (suitTotals[1] > suitTotals[bestSuit]) bestSuit = 1;
+                if (suitTotals[2] > suitTotals[bestSuit]) bestSuit = 2;
+
+                // Ensure existing open sets don't already contain another number suit
+                let openHasOtherSuit = false;
+                for (let s = 0; s < player.openSets.length; s++) {
+                    const idx = KEY_TO_IDX[player.openSets[s][0].key];
+                    if (idx !== undefined && idx < 27 && Math.floor(idx / 9) !== bestSuit) {
+                        openHasOtherSuit = true;
+                        break;
+                    }
+                }
+
+                const chasingFlush = !openHasOtherSuit && (suitTotals[bestSuit] + honorTotal >= Math.max(12, total - 4)) && suitTotals[bestSuit] >= 8;
+                const chasingPureFlush = !openHasOtherSuit && honorTotal === 0 && suitTotals[bestSuit] >= Math.max(12, total - 3);
+                return { bestSuit, chasingFlush, chasingPureFlush };
+            }
+
+            // Defensive danger score for discarding tile idx (0 = super safe, 12 = high risk)
+            function computeDanger(idx, pub) {
+                if (pub.threatDiscards[idx]) return 0.2; // Genbutsu against threatening opponent
+                if (pub.recentDiscarded[idx]) return 0.6; // Very recent table discard
+
+                let danger = 6.0;
+                if (idx >= 27) {
+                    // Honor tiles: safe once 2+ or 3+ copies are visible
+                    if (pub.visible[idx] >= 3) return 0.4;
+                    if (pub.visible[idx] === 2) danger = 2.0;
+                    else if (pub.discardedSet[idx]) danger = 2.6;
+                    else danger = 5.5;
+                } else {
+                    const suitBase = Math.floor(idx / 9) * 9;
+                    const rank = (idx % 9) + 1; // 1..9
+
+                    // Base risk by tile rank (middle 4,5,6 are most dangerous, terminals 1,9 safest)
+                    if (rank === 1 || rank === 9) danger = 3.2;
+                    else if (rank === 2 || rank === 8) danger = 5.2;
+                    else if (rank === 3 || rank === 7) danger = 7.4;
+                    else danger = 9.0;
+
+                    if (pub.discardedSet[idx]) danger *= 0.45;
+
+                    // Suji (筋牌) safety reduction
+                    if (rank === 1 && pub.discardedSet[suitBase + 3]) danger *= 0.65;
+                    if (rank === 2 && pub.discardedSet[suitBase + 4]) danger *= 0.7;
+                    if (rank === 3 && pub.discardedSet[suitBase + 5]) danger *= 0.72;
+                    if (rank === 7 && pub.discardedSet[suitBase + 3]) danger *= 0.72;
+                    if (rank === 8 && pub.discardedSet[suitBase + 4]) danger *= 0.7;
+                    if (rank === 9 && pub.discardedSet[suitBase + 5]) danger *= 0.65;
+
+                    // Kabe (絕壁) safety reduction when 4 copies of adjacent tile are visible
+                    if (rank === 1 && pub.visible[suitBase + 1] >= 4) danger *= 0.45;
+                    if (rank === 2 && pub.visible[suitBase + 2] >= 4) danger *= 0.55;
+                    if (rank === 8 && pub.visible[suitBase + 6] >= 4) danger *= 0.55;
+                    if (rank === 9 && pub.visible[suitBase + 7] >= 4) danger *= 0.45;
+
+                    if (pub.visible[idx] >= 3) danger *= 0.55;
+                }
+                return danger;
+            }
+
+            // Compute ukeire (total remaining tiles that reduce shanten) for a 3k+1 hand
+            function computeUkeire(counts, openMeldCount, currentShanten, remaining) {
+                let ukeire = 0;
+                let waitTypes = 0;
+                for (let k = 0; k < 34; k++) {
+                    if (remaining[k] <= 0) continue;
+                    // Quick relevance prune for isolated honors or far suits when shanten > 0
+                    if (currentShanten > 0) {
+                        if (k >= 27) {
+                            if (counts[k] === 0) continue;
+                        } else {
+                            const suitBase = Math.floor(k / 9) * 9;
+                            const r = k % 9;
+                            const hasNear =
+                                counts[k] > 0 ||
+                                (r > 0 && counts[k - 1] > 0) ||
+                                (r < 8 && counts[k + 1] > 0) ||
+                                (r > 1 && counts[k - 2] > 0) ||
+                                (r < 7 && counts[k + 2] > 0);
+                            if (!hasNear) continue;
+                        }
+                    }
+                    counts[k]++;
+                    const nextSh = computeShantenCounts(counts, openMeldCount);
+                    counts[k]--;
+                    if (nextSh < currentShanten) {
+                        ukeire += remaining[k];
+                        waitTypes++;
+                    }
+                }
+                return { ukeire, waitTypes };
+            }
+
+            // Core evaluator: given counts (3k+2 tiles), return best discard idx + metrics
+            function evaluateBestDiscardFromCounts(counts, openMeldCount, state, playerIdx, pub) {
+                const player = state.players[playerIdx];
+                const valueHonors = getValueHonorMask(state, playerIdx);
+                const flush = getFlushProfile(player);
+
+                // First pass: shanten after each unique discard
+                const candidates = [];
+                let minShanten = 99;
+                for (let d = 0; d < 34; d++) {
+                    if (counts[d] <= 0) continue;
+                    counts[d]--;
+                    const sh = computeShantenCounts(counts, openMeldCount);
+                    counts[d]++;
+                    if (sh < minShanten) minShanten = sh;
+                    candidates.push({ idx: d, sh });
+                }
+
+                // Check if pursuing 碰碰胡 (all triplets)
+                const openHasSeq = player.openSets.some(set => set.length >= 2 && set[0].key !== set[1].key);
+                let pairOrTripCount = 0;
+                for (let i = 0; i < 34; i++) {
+                    if (counts[i] >= 2) pairOrTripCount++;
+                }
+                const chasingToitoi = !openHasSeq && (pairOrTripCount + player.openSets.length >= 5);
+
+                // Second pass: full scoring for candidates within minShanten + 1
+                let bestCand = null;
+                let bestScore = -1e9;
+
+                for (let i = 0; i < candidates.length; i++) {
+                    const c = candidates[i];
+                    if (c.sh > minShanten + 1) continue;
+
+                    counts[c.idx]--;
+                    const { ukeire, waitTypes } = computeUkeire(counts, openMeldCount, c.sh, pub.remaining);
+
+                    // Base score: strongly reward lower shanten & higher ukeire (牌效優先)
+                    let score = -c.sh * 160 + ukeire * 8.5 + waitTypes * 2.0;
+
+                    // Extra reward for strong Tenpai (avoid dead 0-ukeire waits!)
+                    if (c.sh === 0) {
+                        if (ukeire === 0) score -= 140;
+                        else score += 35 + ukeire * 3.0;
+                    }
+
+                    // Tile shape & value heuristics
+                    const remInHand = counts[c.idx];
+                    if (c.idx >= 27) {
+                        const isVal = valueHonors[c.idx] === 1;
+                        if (remInHand === 0) {
+                            // Isolated honor: discard non-value winds first!
+                            if (!isVal) score += 14;
+                            else score += pub.playableRem < 36 ? 7 : 1;
+                            if (pub.remaining[c.idx] === 0) score += 8; // Dead honor
+                        } else if (remInHand === 1) {
+                            // Breaking a pair of honors
+                            score -= isVal ? 20 : 6;
+                        } else if (remInHand === 2) {
+                            // Breaking a triplet of honors
+                            score -= isVal ? 40 : 22;
+                        }
+                    } else {
+                        const rank = (c.idx % 9) + 1;
+                        const suitIdx = Math.floor(c.idx / 9);
+                        const r = c.idx % 9;
+                        const adj1 = (r > 0 ? counts[c.idx - 1] : 0) + (r < 8 ? counts[c.idx + 1] : 0);
+                        const adj2 = (r > 1 ? counts[c.idx - 2] : 0) + (r < 7 ? counts[c.idx + 2] : 0);
+
+                        // Prefer shedding isolated terminals over connected middle tiles
+                        if (remInHand === 0 && adj1 === 0 && adj2 === 0) {
+                            if (rank === 1 || rank === 9) score += 9;
+                            else if (rank === 2 || rank === 8) score += 5;
+                            else score += 1.5;
+                        } else {
+                            // Preserve strong middle connectivity (好型靠張)
+                            score -= adj1 * 2.5 + adj2 * 1.0;
+                            if (rank >= 3 && rank <= 7) score -= 1.5;
+                        }
+
+                        // Flush pursuit bonus (清一色 / 混一色)
+                        if (flush.chasingFlush && suitIdx !== flush.bestSuit) {
+                            score += 15;
+                        }
+                    }
+
+                    // Pure flush bonus for shedding honors
+                    if (flush.chasingPureFlush && c.idx >= 27) {
+                        score += 12;
+                    }
+
+                    // All-triplets (碰碰胡) bonus: prefer discarding singles over pairs
+                    if (chasingToitoi) {
+                        if (remInHand === 0) score += 8;
+                        else score -= 9;
+                    }
+
+                    // Defensive safety weighting (攻守平衡：前期牌效優先，殘局且對手副露多時加強防守)
+                    const danger = computeDanger(c.idx, pub);
+                    let safetyWeight = 0.35;
+                    if (c.sh === 0) {
+                        safetyWeight = 0.3 + 0.4 * pub.threat;
+                    } else if (c.sh === 1) {
+                        safetyWeight = 0.5 + 0.9 * pub.threat;
+                    } else if (pub.playableRem <= 18 && (pub.maxOppOpenMelds >= 2 || c.sh >= 3)) {
+                        // True late-game fold mode when far from Tenpai
+                        safetyWeight = 2.8 + 4.0 * pub.threat;
+                    } else {
+                        safetyWeight = 0.55 + 1.1 * pub.threat;
+                    }
+                    score -= danger * safetyWeight;
+
+                    counts[c.idx]++;
+
+                    if (score > bestScore) {
+                        bestScore = score;
+                        bestCand = { idx: c.idx, shanten: c.sh, ukeire, score };
+                    }
+                }
+
+                return bestCand || { idx: candidates[0].idx, shanten: minShanten, ukeire: 0, score: 0 };
+            }
+
+            // Public API 1: Choose best discard tile for AI
+            function chooseDiscard(state, playerIdx) {
+                const player = state.players[playerIdx];
+                if (!player || player.tiles.length === 0) return null;
+                const counts = tilesToCounts(player.tiles);
+                const pub = buildPublicInfo(state, playerIdx);
+                const best = evaluateBestDiscardFromCounts(counts, player.openSets.length, state, playerIdx, pub);
+                const targetKey = ALL_KEYS[best.idx];
+                return player.tiles.find(t => t.key === targetKey) || player.tiles[0];
+            }
+
+            // Public API 2: Decide whether AI should execute a self-draw Kong (暗槓 / 補槓)
+            function chooseSelfKong(state, playerIdx) {
+                const player = state.players[playerIdx];
+                const playableRem = state.wall ? getPlayableRemaining(state.wall) : 0;
+                if (playableRem <= 1) return null;
+
+                const kongs = getKongOptions(player.tiles, null, true, player.openSets);
+                if (kongs.length === 0) return null;
+
+                const counts = tilesToCounts(player.tiles);
+                const shBefore = computeShantenCounts(counts, player.openSets.length);
+
+                for (let i = 0; i < kongs.length; i++) {
+                    const k = kongs[i];
+                    const idx = KEY_TO_IDX[k.tiles[0]];
+                    if (idx === undefined) continue;
+
+                    if (k.kongType === 'AN_GANG') {
+                        counts[idx] -= 4;
+                        const shAfter = computeShantenCounts(counts, player.openSets.length + 1);
+                        counts[idx] += 4;
+                        if (shAfter <= shBefore) return k;
+                    } else if (k.kongType === 'BU_GANG') {
+                        counts[idx] -= 1;
+                        const shAfter = computeShantenCounts(counts, player.openSets.length);
+                        counts[idx] += 1;
+                        if (shAfter <= shBefore) return k;
+                    }
+                }
+                return null;
+            }
+
+            // Public API 3: Decide best AI interrupt action on a discard (strict Taiwanese priority: HU > KONG/PON > CHI)
+            function chooseInterrupt(state, discard, discardPlayerIdx) {
+                if (!discard) return null;
+                const dIdx = KEY_TO_IDX[discard.key];
+                if (dIdx === undefined) return null;
+
+                // Counter-clockwise seat order starting from next player after discarder
+                const order = [];
+                for (let step = 1; step <= 3; step++) {
+                    const seat = (discardPlayerIdx + step) % 4;
+                    if (seat !== 0) order.push(seat);
+                }
+
+                // 1. HU priority (截胡依逆時針順位)
+                for (let i = 0; i < order.length; i++) {
+                    const seat = order[i];
+                    const p = state.players[seat];
+                    if (checkRegularWin([...p.tiles.map(t => t.key), discard.key])) {
+                        return { playerIdx: seat, action: { type: 'HU' } };
+                    }
+                }
+
+                // 2. MING_GANG / PON priority
+                const playableRem = state.wall ? getPlayableRemaining(state.wall) : 0;
+                for (let i = 0; i < order.length; i++) {
+                    const seat = order[i];
+                    const p = state.players[seat];
+                    const counts = tilesToCounts(p.tiles);
+                    if (counts[dIdx] < 2) continue;
+
+                    const pub = buildPublicInfo(state, seat);
+                    const valueHonors = getValueHonorMask(state, seat);
+                    const isValueHonor = valueHonors[dIdx] === 1;
+                    const flush = getFlushProfile(p);
+                    const shBefore = computeShantenCounts(counts, p.openSets.length);
+
+                    // Evaluate MING_GANG first if 3 in hand
+                    if (counts[dIdx] === 3 && playableRem > 2) {
+                        counts[dIdx] -= 3;
+                        const shAfterKong = computeShantenCounts(counts, p.openSets.length + 1);
+                        counts[dIdx] += 3;
+                        if (shAfterKong <= shBefore && (isValueHonor || p.openSets.length > 0 || shAfterKong <= 2)) {
+                            return {
+                                playerIdx: seat,
+                                action: { type: 'KONG', kongType: 'MING_GANG', targetTile: discard }
+                            };
+                        }
+                    }
+
+                    // Evaluate PON
+                    counts[dIdx] -= 2;
+                    const afterPon = evaluateBestDiscardFromCounts(counts, p.openSets.length + 1, state, seat, pub);
+                    counts[dIdx] += 2;
+
+                    const openHasSeq = p.openSets.some(set => set.length >= 2 && set[0].key !== set[1].key);
+                    let pairCount = 0;
+                    for (let k = 0; k < 34; k++) if (counts[k] >= 2) pairCount++;
+                    const chasingToitoi = !openHasSeq && (pairCount + p.openSets.length >= 5);
+                    const fitsFlush = flush.chasingFlush && (dIdx >= 27 || Math.floor(dIdx / 9) === flush.bestSuit);
+
+                    // In Taiwanese 16-tile Mahjong, speeding up Shanten via PON is very strong as long as ukeire stays healthy
+                    const shouldPon =
+                        (afterPon.shanten < shBefore && ((afterPon.shanten === 0 && afterPon.ukeire > 0) || afterPon.ukeire >= 4)) ||
+                        (isValueHonor && afterPon.shanten <= shBefore && afterPon.ukeire > 0) ||
+                        ((chasingToitoi || fitsFlush) && afterPon.shanten <= shBefore && afterPon.ukeire >= 4);
+
+                    if (shouldPon) {
+                        return { playerIdx: seat, action: { type: 'PON', targetTile: discard } };
+                    }
+                }
+
+                // 3. CHI priority (only next counter-clockwise player)
+                const nextSeat = (discardPlayerIdx + 1) % 4;
+                if (nextSeat !== 0) {
+                    const p = state.players[nextSeat];
+                    const chiOpts = getChiOptions(p.tiles, discard);
+                    if (chiOpts.length > 0) {
+                        const counts = tilesToCounts(p.tiles);
+                        const pub = buildPublicInfo(state, nextSeat);
+                        const shBefore = computeShantenCounts(counts, p.openSets.length);
+                        const flush = getFlushProfile(p);
+                        const dSuit = dIdx < 27 ? Math.floor(dIdx / 9) : -1;
+
+                        let bestChi = null;
+                        for (let c = 0; c < chiOpts.length; c++) {
+                            const opt = chiOpts[c];
+                            const i1 = KEY_TO_IDX[opt[0]];
+                            const i2 = KEY_TO_IDX[opt[1]];
+                            if (i1 === undefined || i2 === undefined) continue;
+
+                            counts[i1]--;
+                            counts[i2]--;
+                            const afterChi = evaluateBestDiscardFromCounts(counts, p.openSets.length + 1, state, nextSeat, pub);
+                            counts[i1]++;
+                            counts[i2]++;
+
+                            if (
+                                !bestChi ||
+                                afterChi.shanten < bestChi.shanten ||
+                                (afterChi.shanten === bestChi.shanten && afterChi.ukeire > bestChi.ukeire)
+                            ) {
+                                bestChi = { opt, ...afterChi };
+                            }
+                        }
+
+                        if (bestChi && bestChi.shanten < shBefore && bestChi.ukeire > 0) {
+                            const fitsFlush = flush.chasingFlush && dSuit === flush.bestSuit;
+                            // Taiwanese 16-tile Mahjong: Chi whenever it strictly advances Shanten with healthy ukeire
+                            const shouldChi =
+                                bestChi.shanten <= 1 ||
+                                p.openSets.length > 0 ||
+                                fitsFlush ||
+                                bestChi.ukeire >= 8 ||
+                                playableRem <= 42;
+
+                            if (shouldChi) {
+                                return {
+                                    playerIdx: nextSeat,
+                                    action: { type: 'CHI', targetTile: discard, chiTiles: bestChi.opt }
+                                };
+                            }
+                        }
+                    }
+                }
+
+                return null;
+            }
+
+            return {
+                computeShanten: (tiles, openMeldCount) => computeShantenCounts(tilesToCounts(tiles), openMeldCount),
+                chooseDiscard,
+                chooseSelfKong,
+                chooseInterrupt
+            };
+        })();
+
         // --- Orientation Hook ---
 
         function useIsPortrait() {
@@ -2651,13 +3265,20 @@
                             const handKeys = currentPlayer.tiles.map(t => t.key);
                             if (checkRegularWin(handKeys)) {
                                 dispatch({ type: 'EXECUTE_ACTION', actionType: 'HU', playerIdx: state.turn });
-                            } else if (getKongOptions(currentPlayer.tiles, null, true, currentPlayer.openSets).length > 0) {
-                                const kongs = getKongOptions(currentPlayer.tiles, null, true, currentPlayer.openSets);
-                                const k = kongs[0];
-                                dispatch({ type: 'EXECUTE_ACTION', actionType: 'KONG', playerIdx: state.turn, kongType: k.kongType, tiles: k.tiles });
                             } else {
-                                const rndIdx = Math.floor(Math.random() * currentPlayer.tiles.length);
-                                dispatch({ type: 'DISCARD_TILE', playerIdx: state.turn, tile: currentPlayer.tiles[rndIdx] });
+                                const smartKong = MahjongAI.chooseSelfKong(state, state.turn);
+                                if (smartKong) {
+                                    dispatch({
+                                        type: 'EXECUTE_ACTION',
+                                        actionType: 'KONG',
+                                        playerIdx: state.turn,
+                                        kongType: smartKong.kongType,
+                                        tiles: smartKong.tiles
+                                    });
+                                } else {
+                                    const smartTile = MahjongAI.chooseDiscard(state, state.turn) || currentPlayer.tiles[0];
+                                    dispatch({ type: 'DISCARD_TILE', playerIdx: state.turn, tile: smartTile });
+                                }
                             }
                         }, 900);
                     }
@@ -2695,50 +3316,16 @@
                     }
 
                     timer = setTimeout(() => {
-                        let bestAction = null;
-                        let bestPlayerIdx = -1;
-
-                        for (let i = 1; i < 4; i++) {
-                            if (i === state.lastDiscardPlayer) continue;
-                            const p = state.players[i];
-
-                            if (checkRegularWin([...p.tiles.map(t => t.key), discard.key])) {
-                                bestAction = { type: 'HU' };
-                                bestPlayerIdx = i;
-                                break;
-                            }
-
-                            if (!bestAction) {
-                                const kongs = getKongOptions(p.tiles, discard, false);
-                                if (kongs.length > 0) {
-                                    bestAction = { type: 'KONG', kongType: kongs[0].kongType, targetTile: discard };
-                                    bestPlayerIdx = i;
-                                } else {
-                                    const count = p.tiles.filter(t => t.key === discard.key).length;
-                                    if (count >= 2) {
-                                        bestAction = { type: 'PON', targetTile: discard };
-                                        bestPlayerIdx = i;
-                                    }
-                                }
-                            }
-
-                            if (!bestAction && i === (state.lastDiscardPlayer + 1) % 4) {
-                                const chiOpts = getChiOptions(p.tiles, discard);
-                                if (chiOpts.length > 0) {
-                                    bestAction = { type: 'CHI', targetTile: discard, chiTiles: chiOpts[0] };
-                                    bestPlayerIdx = i;
-                                }
-                            }
-                        }
-
-                        if (bestAction) {
+                        const interrupt = MahjongAI.chooseInterrupt(state, discard, state.lastDiscardPlayer);
+                        if (interrupt) {
+                            const act = interrupt.action;
                             dispatch({
                                 type: 'EXECUTE_ACTION',
-                                actionType: bestAction.type,
-                                playerIdx: bestPlayerIdx,
+                                actionType: act.type,
+                                playerIdx: interrupt.playerIdx,
                                 targetTile: discard,
-                                chiTiles: bestAction.chiTiles,
-                                kongType: bestAction.kongType
+                                chiTiles: act.chiTiles,
+                                kongType: act.kongType
                             });
                         } else {
                             dispatch({ type: 'NEXT_TURN' });
