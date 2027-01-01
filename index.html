@@ -17,10 +17,10 @@
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- React & ReactDOM -->
-    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react@18/umd/react.production.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/react-dom@18/umd/react-dom.production.min.js"></script>
     <!-- Babel -->
-    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7/babel.min.js"></script>
     <style>
         @font-face {
             font-family: 'MahjongKai';
@@ -189,6 +189,28 @@
 
         .land-tile-interactive:active {
             transform: translate3d(0, -3px, 0) scale(0.97);
+        }
+
+        /* Full-width responsive human hand tiles in Landscape mode */
+        .land-human-tile {
+            width: min(9.6vh, calc((95vw - 24px) / var(--human-slots, 17.5)));
+            aspect-ratio: 7 / 9.8;
+        }
+
+        .land-human-exposed-tile {
+            width: min(7.0vh, calc((95vw - 24px) / var(--human-slots, 17.5) * 0.72));
+            aspect-ratio: 7 / 9.8;
+        }
+
+        /* Auto-fit top opponent hand inside the gap between top-left HUD and top-right buttons */
+        .land-top-tile {
+            width: min(4.9vh, calc((98cqw - 14px) / var(--top-slots, 16.5)));
+            aspect-ratio: 7 / 9.8;
+        }
+
+        .land-top-exposed-tile {
+            width: min(4.4vh, calc((98cqw - 14px) / var(--top-slots, 16.5) * 0.86));
+            aspect-ratio: 7 / 9.8;
         }
     </style>
 </head>
@@ -2725,8 +2747,8 @@
             const st = TILE_STYLE_MAP[styleId] || TILE_STYLE_MAP.classic;
             const count = (topTaken ? 0 : 1) + (bottomTaken ? 0 : 1);
             const sizeCls = isHorizontalWall
-                ? 'w-[min(2.25vw,29px)] h-[min(3.3vh,27px)]'
-                : 'w-[min(2.45vw,31px)] h-[min(2.0vh,17px)]';
+                ? 'w-[min(2.9vw,38px)] h-[min(3.4vh,28px)]'
+                : 'w-[min(2.5vw,32px)] h-[min(2.2vh,19px)]';
 
             if (count === 0) {
                 return (
@@ -2846,9 +2868,9 @@
                         <div
                             className={`
                                 absolute z-30 px-2 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[10px] font-black shadow-lg whitespace-nowrap border border-amber-100 pointer-events-none
-                                ${wallIdx === 2 ? '-bottom-[20px] left-1/2 -translate-x-1/2' :
-                                  wallIdx === 0 ? '-top-[20px] left-1/2 -translate-x-1/2' :
-                                  '-top-[20px] left-1/2 -translate-x-1/2'}
+                                ${isHorizontalWall
+                                    ? 'top-1/2 -translate-y-1/2 -right-[84px]'
+                                    : '-top-[20px] left-1/2 -translate-x-1/2'}
                             `}
                         >
                             開門 · 留{wall.diceSum}墩
@@ -2857,7 +2879,7 @@
 
                     <div
                         className={`
-                            flex ${isHorizontalWall ? 'flex-row gap-[2px]' : 'flex-col gap-[2px]'}
+                            flex ${isHorizontalWall ? 'flex-row gap-[2px]' : 'flex-col gap-[1.5px]'}
                             p-[4px] rounded-lg
                             ${isOpenWall ? 'bg-amber-400/15 ring-1 ring-amber-400/60' : 'bg-black/20 ring-1 ring-white/10'}
                         `}
@@ -2913,26 +2935,43 @@
         // =====================================================================
 
         const Tile = memo(({ tile, size = 'normal', hidden = false, onClick, selected, isHorizontal = false, highlight = false, isNew = false }) => {
-            const isSmall = size === 'small';
-            const isTiny = size === 'tiny';
+            let sizeClass = '';
+            let marginClass = isHorizontal ? '-my-[0.85vh]' : 'm-[0.15vh]';
 
-            let wClass, hClass;
-            if (isTiny) {
-                wClass = 'w-[min(4.2vh,2.5vw)]';
-                hClass = 'h-[min(6vh,3.5vw)]';
-            } else if (isSmall) {
-                wClass = isHorizontal ? 'w-[min(6.2vh,3.6vw)]' : 'w-[min(4.4vh,2.6vw)]';
-                hClass = isHorizontal ? 'h-[min(4.4vh,2.6vw)]' : 'h-[min(6.2vh,3.6vw)]';
+            if (size === 'human') {
+                sizeClass = 'land-human-tile';
+                marginClass = 'mx-[0.12vw]';
+            } else if (size === 'humanSmall') {
+                sizeClass = 'land-human-exposed-tile';
+                marginClass = 'mx-[0.08vw]';
+            } else if (size === 'side') {
+                sizeClass = 'w-[min(8.2vh,4.9vw)] h-[min(5.7vh,3.4vw)]';
+                marginClass = '-my-[0.95vh]';
+            } else if (size === 'sideSmall') {
+                sizeClass = 'w-[min(6.4vh,3.8vw)] h-[min(4.5vh,2.7vw)]';
+                marginClass = '-my-[0.55vh]';
+            } else if (size === 'top') {
+                sizeClass = 'land-top-tile';
+                marginClass = 'mx-[0.1vw]';
+            } else if (size === 'topSmall') {
+                sizeClass = 'land-top-exposed-tile';
+                marginClass = 'mx-[0.07vw]';
+            } else if (size === 'tiny') {
+                sizeClass = 'w-[min(5.2vh,3.2vw)] h-[min(7.2vh,4.4vw)]';
+                marginClass = 'm-[0.12vh]';
+            } else if (size === 'small') {
+                sizeClass = isHorizontal
+                    ? 'w-[min(6.4vh,3.8vw)] h-[min(4.5vh,2.7vw)]'
+                    : 'w-[min(4.8vh,2.9vw)] h-[min(6.6vh,4.0vw)]';
             } else {
-                wClass = isHorizontal ? 'w-[min(11.5vh,6vw)]' : 'w-[min(8.2vh,4.3vw)]';
-                hClass = isHorizontal ? 'h-[min(8.2vh,4.3vw)]' : 'h-[min(11.5vh,6vw)]';
+                sizeClass = isHorizontal
+                    ? 'w-[min(11.5vh,6vw)] h-[min(8.2vh,4.3vw)]'
+                    : 'w-[min(8.2vh,4.3vw)] h-[min(11.5vh,6vw)]';
             }
-
-            const marginClass = isHorizontal ? '-my-[0.85vh]' : 'm-[0.15vh]';
 
             if (hidden) {
                 return (
-                    <div className={`${wClass} ${hClass} ${marginClass} shrink-0 flex items-center justify-center`}>
+                    <div className={`${sizeClass} ${marginClass} shrink-0 flex items-center justify-center`}>
                         <TileArt hidden rotated={isHorizontal} />
                     </div>
                 );
@@ -2942,7 +2981,7 @@
                 <div
                     onClick={onClick ? () => onClick(tile) : undefined}
                     className={`
-                        ${wClass} ${hClass}
+                        ${sizeClass}
                         ${marginClass}
                         flex items-center justify-center shrink-0
                         ${onClick ? 'land-tile-interactive' : 'cursor-default'}
@@ -2954,7 +2993,7 @@
                 >
                     <TileArt tileKey={tile.key} rotated={isHorizontal} />
                     {isNew && (
-                        <span className="absolute -top-[1.1vh] -right-[0.4vh] px-1 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[1.1vh] font-black leading-none shadow pointer-events-none">
+                        <span className="absolute -top-[1.1vh] -right-[0.3vh] px-1.5 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[1.15vh] font-black leading-none shadow pointer-events-none">
                             新
                         </span>
                     )}
@@ -2996,43 +3035,67 @@
 
         const LandscapePlayerHand = memo(({ player, position, isTurn, onDiscard, lastDrawnUid }) => {
             const isHuman = position === 0;
+            const isTop = position === 2;
             const isSide = position === 1 || position === 3;
             const tileClickHandler = isHuman && isTurn ? onDiscard : undefined;
 
+            const openTileCount = player.openSets.reduce((acc, s) => acc + s.length, 0);
+            const hasExposed = player.flowers.length > 0 || player.openSets.length > 0;
+            const humanSlots = isHuman
+                ? Math.max(
+                    17.5,
+                    player.tiles.length + player.flowers.length * 0.74 + openTileCount * 0.76 + (hasExposed ? 0.85 : 0.45)
+                )
+                : undefined;
+            const topSlots = isTop
+                ? Math.max(
+                    16.5,
+                    player.tiles.length + player.flowers.length * 0.92 + openTileCount * 0.94 + (hasExposed ? 1.0 : 0.4)
+                )
+                : undefined;
+
+            const handTileSize = isHuman ? 'human' : (isSide ? 'side' : 'top');
+            const exposedTileSize = isHuman ? 'humanSmall' : (isSide ? 'sideSmall' : 'topSmall');
+
             let containerClass = "flex";
-            if (position === 0) containerClass = "flex flex-row items-end justify-center";
-            if (position === 2) containerClass = "flex flex-row-reverse items-start justify-center";
-            if (position === 1) containerClass = "flex flex-row items-center justify-center h-full gap-[0.4vh]";
-            if (position === 3) containerClass = "flex flex-row-reverse items-center justify-center h-full gap-[0.4vh]";
+            if (position === 0) containerClass = "flex flex-row items-end justify-center w-full";
+            if (position === 2) containerClass = "flex flex-row-reverse items-start justify-center w-full";
+            if (position === 1) containerClass = "flex flex-row items-center justify-center h-full gap-[0.4vw]";
+            if (position === 3) containerClass = "flex flex-row-reverse items-center justify-center h-full gap-[0.4vw]";
 
             const exposedAlignment = isSide
                 ? 'justify-center items-center'
-                : (position === 2 ? 'items-start' : 'items-end');
+                : (isTop ? 'items-start' : 'items-end');
+
+            const wrapperStyle = isHuman
+                ? { '--human-slots': humanSlots }
+                : (isTop ? { containerType: 'inline-size', '--top-slots': topSlots } : undefined);
 
             return (
                 <div
                     className={`absolute pointer-events-none ${
-                        position === 0 ? 'bottom-[1.2vh] left-0 right-0 z-20' :
-                        position === 2 ? 'top-[1.2vh] left-0 right-0 z-10' :
-                        position === 1 ? 'right-[1.2vh] top-0 bottom-0 py-[9vh] z-10' :
-                        'left-[1.2vh] top-0 bottom-0 py-[9vh] z-10'
+                        position === 0 ? 'bottom-[0.7vh] inset-x-[1vw] z-20' :
+                        position === 2 ? 'top-[0.8vh] left-[max(176px,14.5%)] right-[max(244px,20%)] z-10' :
+                        position === 1 ? 'right-[0.8vw] top-[6.2vh] bottom-[14.2vh] z-10' :
+                        'left-[0.8vw] top-[6.2vh] bottom-[14.2vh] z-10'
                     }`}
+                    style={wrapperStyle}
                 >
                     <div className={`${containerClass} pointer-events-auto`}>
                         {/* Exposed Zone (Flowers + Sets) */}
-                        {(player.flowers.length > 0 || player.openSets.length > 0) && (
-                            <div className={`flex ${isSide ? 'flex-col gap-[0.6vh]' : 'flex-row gap-[0.8vh] mr-[1.8vh]'} ${exposedAlignment}`}>
+                        {hasExposed && (
+                            <div className={`flex ${isSide ? 'flex-col gap-[0.6vh]' : (isHuman ? 'flex-row gap-[0.6vw] mr-[1.0vw]' : 'flex-row gap-[0.4vw] ml-[0.7vw]')} ${exposedAlignment}`}>
                                 {player.flowers.length > 0 && (
-                                    <div className={`flex ${isSide ? 'flex-col gap-[0.15vh]' : 'flex-row gap-[0.15vh]'} bg-amber-500/15 border border-amber-300/25 p-[0.3vh] rounded-md`}>
+                                    <div className={`flex ${isSide ? 'flex-col gap-[0.15vh]' : 'flex-row gap-[0.12vw]'} bg-amber-500/15 border border-amber-300/25 p-[0.3vh] rounded-md`}>
                                         {player.flowers.map((t, i) => (
-                                            <Tile key={t.uid ?? i} tile={t} size="small" isHorizontal={isSide} />
+                                            <Tile key={t.uid ?? i} tile={t} size={exposedTileSize} isHorizontal={isSide} />
                                         ))}
                                     </div>
                                 )}
                                 {player.openSets.map((set, si) => (
                                     <div key={si} className={`flex ${isSide ? 'flex-col' : 'flex-row'} bg-black/25 p-[0.35vh] rounded-lg`}>
                                         {set.map((t, ti) => (
-                                            <Tile key={t.uid ?? ti} tile={t} size="small" isHorizontal={isSide} />
+                                            <Tile key={t.uid ?? ti} tile={t} size={exposedTileSize} isHorizontal={isSide} />
                                         ))}
                                     </div>
                                 ))}
@@ -3040,14 +3103,14 @@
                         )}
 
                         {/* Concealed Hand */}
-                        <div className={`flex ${isSide ? 'flex-col' : 'flex-row'}`}>
+                        <div className={`flex ${isSide ? 'flex-col' : 'flex-row items-end'}`}>
                             {player.tiles.map((t, i) => {
                                 const isNewTile = isHuman && isTurn && lastDrawnUid !== null && t.uid === lastDrawnUid && i === player.tiles.length - 1;
                                 return (
-                                    <div key={t.uid} className={isNewTile && i > 0 ? 'ml-[1.2vh]' : ''}>
+                                    <div key={t.uid} className={isNewTile && i > 0 ? 'ml-[0.8vw]' : ''}>
                                         <Tile
                                             tile={t}
-                                            size={isHuman ? "normal" : "small"}
+                                            size={handTileSize}
                                             hidden={!isHuman}
                                             isHorizontal={isSide}
                                             isNew={isNewTile}
@@ -3071,14 +3134,15 @@
             }, [state.discards.length]);
 
             const wall = state.wall;
+            const playableRemaining = getPlayableRemaining(wall);
             const lastDiscard = state.lastDiscard;
             const discarderName = state.lastDiscardPlayer >= 0 && state.players[state.lastDiscardPlayer]
                 ? state.players[state.lastDiscardPlayer].name
                 : '';
 
             return (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none pt-[8.5vh] pb-[13.5vh] px-[10vw]">
-                    <div className="flex flex-col items-center justify-center gap-[1vh] w-full h-full">
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none pt-[7.6vh] pb-[14.2vh] px-[min(10.2vw,132px)]">
+                    <div className="flex flex-col items-center justify-center gap-[0.65vh] w-full h-full">
                         {/* Top Player Nameplate */}
                         <div className="pointer-events-auto shrink-0">
                             <LandscapePlayerBadge
@@ -3096,7 +3160,7 @@
                         </div>
 
                         {/* Middle Band: Left Badge + Left Wall + Center Discard Mat + Right Wall + Right Badge */}
-                        <div className="flex items-center justify-center gap-[1.2vw] flex-1 min-h-0 w-full">
+                        <div className="flex items-center justify-center gap-[0.75vw] flex-1 min-h-0 w-full">
                             {/* Left Player Nameplate */}
                             <div className="pointer-events-auto shrink-0">
                                 <LandscapePlayerBadge
@@ -3114,11 +3178,15 @@
                                 <WallStrip wall={wall} wallIdx={3} />
                             </div>
 
-                            {/* Center Discard Mat */}
-                            <div className="w-[min(41vw,540px)] h-[min(39vh,325px)] bg-green-800/90 rounded-xl border-[0.5vh] border-yellow-800/60 shadow-[inset_0_0_20px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden pointer-events-auto">
+                            {/* Center Discard Mat (Expanded 海底) */}
+                            <div className="flex-1 max-w-[min(62vw,820px)] min-w-[200px] h-full max-h-[min(51vh,425px)] bg-green-800/90 rounded-xl border-[0.5vh] border-yellow-800/60 shadow-[inset_0_0_20px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden pointer-events-auto">
                                 <div className="shrink-0 flex items-center justify-between px-3 py-1 bg-black/25 border-b border-white/10 text-[11px]">
-                                    <div className="flex items-center gap-2 text-emerald-100/80">
+                                    <div className="flex items-center gap-2 text-emerald-100/85">
                                         <span className="font-bold">海底 {state.discards.length}</span>
+                                        <span className="text-white/35">·</span>
+                                        <span className="font-mono text-[10.5px]">
+                                            可抓 <strong className={playableRemaining <= 8 ? 'text-rose-300' : 'text-amber-300'}>{playableRemaining}</strong> 張
+                                        </span>
                                         {wall && wall.lastDrawSource === 'TAIL' && (
                                             <span className="px-1.5 py-[0.5px] rounded bg-sky-500/25 border border-sky-300/40 text-sky-200 font-bold text-[10px]">
                                                 尾端補牌
@@ -3133,7 +3201,7 @@
                                 </div>
                                 <div
                                     ref={scrollRef}
-                                    className="flex-1 min-h-0 overflow-y-auto thin-scroll p-[1.2vh] flex flex-wrap content-start gap-[0.4vh]"
+                                    className="flex-1 min-h-0 overflow-y-auto thin-scroll p-[1.1vh] flex flex-wrap content-start gap-[0.35vh]"
                                 >
                                     {state.discards.map((t, i) => {
                                         const isLatest = lastDiscard && t.uid === lastDiscard.uid && i === state.discards.length - 1;
@@ -3186,7 +3254,7 @@
             if (!actions || actions.length === 0) return null;
 
             return (
-                <div className="absolute bottom-[18vh] left-1/2 -translate-x-1/2 flex gap-[1.6vh] z-50 animate-pop">
+                <div className="absolute bottom-[18.5vh] left-1/2 -translate-x-1/2 flex gap-[1.6vh] z-50 animate-pop">
                     {actions.map((act, i) => (
                         <button
                             key={i}
@@ -4553,57 +4621,16 @@
                             style={{ backgroundImage: 'radial-gradient(circle, #fff 1px, transparent 1px)', backgroundSize: '2vh 2vh' }}
                         />
 
-                        {/* Top-Left Round Wind & Live Wall Status HUD */}
-                        <div className="absolute top-[1.8vh] left-[1.8vh] z-30 bg-black/70 border border-amber-300/35 rounded-xl px-3 py-2 text-white shadow-lg space-y-1 max-w-[275px]">
-                            <div className="flex items-center gap-1.5">
-                                <span className="text-sm font-black text-amber-300 tracking-wide">{roundLabel}</span>
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-emerald-100 font-mono">
-                                    底{BASE_SCORE}/台{TAI_SCORE}
-                                </span>
-                            </div>
-                            <div className="text-[11px] font-mono text-white/90 flex items-center gap-1.5 flex-wrap">
-                                <span>可抓 <strong className={playableRemaining <= 8 ? 'text-rose-300' : 'text-amber-300'}>{playableRemaining}</strong> 張</span>
-                                <span className="text-white/40">·</span>
-                                <span className="text-[10px] text-rose-200/95">鐵八墩 {DEAD_WALL_TILES}</span>
-                                {state.wall && (
-                                    <span className="text-[10px] text-white/65">
-                                        (首{state.wall.headTaken}/尾{state.wall.tailTaken})
-                                    </span>
-                                )}
-                            </div>
-                            {state.wall && (
-                                <div className="text-[10px] text-white/85 flex items-center gap-1.5 flex-wrap">
-                                    <span className="px-1.5 py-[0.5px] rounded bg-amber-400/20 border border-amber-300/40 text-amber-200 font-bold">
-                                        骰{state.wall.diceSum} · {PLAYER_NAMES[state.wall.openWallIdx]}開門
-                                    </span>
-                                    {state.wall.lastDrawInfo && (
-                                        <span
-                                            className={`px-1.5 py-[0.5px] rounded font-bold ${
-                                                state.wall.lastDrawInfo.source === 'TAIL'
-                                                    ? 'bg-sky-500/25 border border-sky-300/45 text-sky-200'
-                                                    : 'bg-emerald-500/25 border border-emerald-300/35 text-emerald-200'
-                                            }`}
-                                        >
-                                            {state.wall.lastDrawInfo.actor} {state.wall.lastDrawInfo.reason}
-                                        </span>
-                                    )}
-                                </div>
-                            )}
-                            <div className="flex items-center gap-2 text-[10px] text-white/75 pt-0.5 border-t border-white/10 flex-wrap">
-                                <span className="flex items-center gap-1">
-                                    <span className="px-1 rounded bg-amber-400 text-stone-950 text-[8px] font-black leading-tight">抓</span> 首端
-                                </span>
-                                <span className="flex items-center gap-1">
-                                    <span className="px-1 rounded bg-sky-400 text-stone-950 text-[8px] font-black leading-tight">尾</span> 補花/槓
-                                </span>
-                                <span className="flex items-center gap-1">
-                                    <span className="w-2.5 h-2.5 rounded-[2px] bg-[#c74238] border border-[#f5efe0] inline-block" /> 鐵八墩
-                                </span>
-                            </div>
+                        {/* Top-Left Compact Round Wind & Base/Tai HUD */}
+                        <div className="absolute top-[1.6vh] left-[1.4vh] z-30 bg-black/70 border border-amber-300/35 rounded-xl px-2.5 py-1 text-white shadow-lg flex items-center gap-1.5">
+                            <span className="text-[13px] font-black text-amber-300 tracking-wide whitespace-nowrap">{roundLabel}</span>
+                            <span className="text-[10.5px] px-1.5 py-0.5 rounded bg-white/10 text-emerald-100 font-mono whitespace-nowrap">
+                                底{BASE_SCORE}/台{TAI_SCORE}
+                            </span>
                         </div>
 
                         {/* Top-Right Tile Style, Sound Toggle & Reset Buttons */}
-                        <div className="absolute top-[2vh] right-[2vh] z-30 flex items-center gap-1.5">
+                        <div className="absolute top-[1.6vh] right-[1.4vh] z-30 flex items-center gap-1">
                             <button
                                 type="button"
                                 onClick={() => {
@@ -4611,7 +4638,7 @@
                                     setShowStylePicker(true);
                                 }}
                                 title={`切換牌面樣式（目前：${currentStyleObj.name}）`}
-                                className="touch-target px-3 py-1.5 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 border border-amber-300/50 text-amber-100 text-xs font-bold shadow-md transition-transform active:scale-95"
+                                className="touch-target px-2.5 py-1 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 border border-amber-300/50 text-amber-100 text-[11px] font-bold shadow-md transition-transform active:scale-95 whitespace-nowrap"
                             >
                                 🀄 {currentStyleObj.name}
                             </button>
@@ -4622,14 +4649,14 @@
                                     setSoundEnabled(v => !v);
                                 }}
                                 title={soundEnabled ? '音效與語音已開啟（兩男兩女）' : '已靜音'}
-                                className="touch-target px-3 py-1.5 rounded-xl bg-black/55 hover:bg-black/70 border border-white/20 text-white text-xs font-bold shadow-md transition-transform active:scale-95"
+                                className="touch-target px-2.5 py-1 rounded-xl bg-black/55 hover:bg-black/70 border border-white/20 text-white text-[11px] font-bold shadow-md transition-transform active:scale-95 whitespace-nowrap"
                             >
                                 {soundEnabled ? '🔊 音效開' : '🔇 靜音'}
                             </button>
                             <button
                                 type="button"
                                 onClick={handleResetMatch}
-                                className="touch-target px-3 py-1.5 rounded-xl bg-black/55 hover:bg-black/70 border border-white/20 text-white text-xs font-bold shadow-md transition-transform active:scale-95"
+                                className="touch-target px-2.5 py-1 rounded-xl bg-black/55 hover:bg-black/70 border border-white/20 text-white text-[11px] font-bold shadow-md transition-transform active:scale-95 whitespace-nowrap"
                             >
                                 重新擲骰
                             </button>
