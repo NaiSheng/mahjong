@@ -1291,8 +1291,10 @@
 
         const SoundEngine = (() => {
             let ctx = null;
+            let masterIn = null;
             let cachedNoiseBuf = null;
             let voicesLoaded = false;
+            let audioWarmedUp = false;
             let enabled = true;
             let cachedMaleVoices = [];
             let cachedFemaleVoices = [];
@@ -1301,10 +1303,11 @@
             // Preloaded Neural Voice Sprite state (seats 0..3)
             const rawSpriteData = {};     // seat -> ArrayBuffer
             const decodedSprites = {};    // seat -> AudioBuffer
+            const fetchPromises = {};     // seat -> Promise<ArrayBuffer|null>
             const decodingPromises = {};  // seat -> Promise<AudioBuffer|null>
-            let spriteFetchStarted = false;
             let spriteFetchFailed = false;
             let activeVoiceSource = null;
+            let activeVoiceGain = null;
 
             const getCtx = () => {
                 if (typeof window === 'undefined') return null;
@@ -1317,6 +1320,42 @@
                 return ctx;
             };
 
+            // Master limiter/compressor bus prevents digital clipping (爆音) when SFX & voice overlap
+            const getMasterOut = (c) => {
+                if (masterIn && masterIn.context === c) return masterIn;
+                try {
+                    const comp = c.createDynamicsCompressor();
+                    comp.threshold.setValueAtTime(-8, c.currentTime);
+                    comp.knee.setValueAtTime(14, c.currentTime);
+                    comp.ratio.setValueAtTime(10, c.currentTime);
+                    comp.attack.setValueAtTime(0.002, c.currentTime);
+                    comp.release.setValueAtTime(0.10, c.currentTime);
+
+                    const masterGain = c.createGain();
+                    masterGain.gain.setValueAtTime(0.86, c.currentTime);
+
+                    comp.connect(masterGain);
+                    masterGain.connect(c.destination);
+                    masterIn = comp;
+                } catch (e) {
+                    masterIn = c.destination;
+                }
+                return masterIn;
+            };
+
+            // Silently prime the OS audio hardware driver once so first real sound never pops
+            const warmUpAudioHardware = (c) => {
+                if (!c || audioWarmedUp) return;
+                audioWarmedUp = true;
+                try {
+                    const silentBuf = c.createBuffer(1, 64, c.sampleRate);
+                    const src = c.createBufferSource();
+                    src.buffer = silentBuf;
+                    src.connect(getMasterOut(c));
+                    src.start(c.currentTime);
+                } catch (e) {}
+            };
+
             const getNoiseBuffer = (c) => {
                 if (cachedNoiseBuf && cachedNoiseBuf.sampleRate === c.sampleRate) {
                     return cachedNoiseBuf;
@@ -1326,7 +1365,9 @@
                 const data = noiseBuf.getChannelData(0);
                 for (let i = 0; i < bufLen; i++) {
                     const env = Math.exp(-i / (c.sampleRate * 0.0045));
-                    data[i] = (Math.random() * 2 - 1) * env;
+                    // Smooth 1ms fade-in on noise buffer to avoid leading sample step
+                    const ramp = Math.min(1, i / Math.max(1, c.sampleRate * 0.001));
+                    data[i] = (Math.random() * 2 - 1) * env * ramp;
                 }
                 cachedNoiseBuf = noiseBuf;
                 return cachedNoiseBuf;
@@ -1336,7 +1377,8 @@
                 const entry = VOICE_SPRITE_MANIFEST[String(seat)];
                 if (!entry || typeof fetch !== 'function') return Promise.resolve(null);
                 if (rawSpriteData[seat]) return Promise.resolve(rawSpriteData[seat]);
-                return fetch(entry.file)
+                if (fetchPromises[seat]) return fetchPromises[seat];
+                fetchPromises[seat] = fetch(entry.file)
                     .then(res => {
                         if (!res.ok) throw new Error(`HTTP ${res.status}`);
                         return res.arrayBuffer();
@@ -1349,6 +1391,7 @@
                         spriteFetchFailed = true;
                         return null;
                     });
+                return fetchPromises[seat];
             };
 
             const ensureDecodedSprite = (seat) => {
@@ -1374,12 +1417,60 @@
                 return decodingPromises[seat];
             };
 
-            const preloadVoiceSprites = () => {
-                if (spriteFetchStarted || typeof window === 'undefined' || typeof fetch !== 'function') return;
-                spriteFetchStarted = true;
-                [0, 1, 2, 3].forEach(seat => {
-                    fetchSpriteFile(seat);
+            // Preload all 4 MP3 voice sprites + fonts with live progress callback (0..100)
+            const preloadAllAssets = (onProgress) => {
+                const totalSteps = 5; // 4 voice MP3s + fonts
+                let completed = 0;
+                const tick = (label) => {
+                    completed++;
+                    if (onProgress) {
+                        onProgress({
+                            percent: Math.min(100, Math.round((completed / totalSteps) * 100)),
+                            loaded: completed,
+                            total: totalSteps,
+                            label
+                        });
+                    }
+                };
+
+                const seatNames = ['玩家女聲', '右家男聲', '對家女聲', '左家男聲'];
+                const spriteTasks = [0, 1, 2, 3].map(seat =>
+                    fetchSpriteFile(seat).then(() => tick(`已載入${seatNames[seat]}語音`))
+                );
+
+                const fontTask = new Promise(resolve => {
+                    let done = false;
+                    const finish = () => {
+                        if (done) return;
+                        done = true;
+                        tick('已載入牌面書法字型');
+                        resolve();
+                    };
+                    setTimeout(finish, 2400);
+                    if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+                        document.fonts.ready.then(finish).catch(finish);
+                    } else {
+                        finish();
+                    }
                 });
+
+                return Promise.all([...spriteTasks, fontTask]);
+            };
+
+            // Called on "開始牌局" user click: unlock AudioContext, warm up hardware, and decode all 4 voice buffers BEFORE play
+            const prepareAndUnlock = async () => {
+                if (!voicesLoaded) loadVoices();
+                const c = getCtx();
+                if (!c) return;
+                try {
+                    if (c.state === 'suspended') {
+                        await c.resume();
+                    }
+                } catch (e) {}
+                getMasterOut(c);
+                getNoiseBuffer(c);
+                warmUpAudioHardware(c);
+                await Promise.all([0, 1, 2, 3].map(seat => ensureDecodedSprite(seat)));
             };
 
             const loadVoices = () => {
@@ -1403,17 +1494,17 @@
                 cachedFemaleVoices = zhVoices.filter(v => femaleRegex.test(v.name) && !maleRegex.test(v.name));
             };
 
-            if (typeof window !== 'undefined') {
-                preloadVoiceSprites();
-                if ('speechSynthesis' in window) {
-                    loadVoices();
-                    window.speechSynthesis.onvoiceschanged = loadVoices;
-                }
+            if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                loadVoices();
+                window.speechSynthesis.onvoiceschanged = loadVoices;
             }
 
             const unlock = () => {
                 const c = getCtx();
                 if (c) {
+                    getMasterOut(c);
+                    getNoiseBuffer(c);
+                    warmUpAudioHardware(c);
                     [0, 1, 2, 3].forEach(seat => { ensureDecodedSprite(seat); });
                 }
                 if (!voicesLoaded) loadVoices();
@@ -1421,9 +1512,21 @@
 
             const stopActiveVoice = () => {
                 if (activeVoiceSource) {
-                    try { activeVoiceSource.stop(); } catch (e) {}
-                    try { activeVoiceSource.disconnect(); } catch (e) {}
+                    const prevSrc = activeVoiceSource;
+                    const prevGain = activeVoiceGain;
                     activeVoiceSource = null;
+                    activeVoiceGain = null;
+                    try {
+                        if (prevGain && ctx) {
+                            const now = ctx.currentTime;
+                            prevGain.gain.cancelScheduledValues(now);
+                            prevGain.gain.setValueAtTime(Math.max(0.0001, prevGain.gain.value), now);
+                            prevGain.gain.linearRampToValueAtTime(0.0001, now + 0.012);
+                            prevSrc.stop(now + 0.015);
+                        } else {
+                            prevSrc.stop();
+                        }
+                    } catch (e) {}
                 }
             };
 
@@ -1437,14 +1540,16 @@
                 }
             };
 
-            // Realistic Mahjong tile hitting felt-covered wooden table ("啪！")
+            // Realistic Mahjong tile hitting felt-covered wooden table ("啪！") with soft anti-pop ramps
             const playTileClack = (intensity = 1.0, timeOffset = 0) => {
                 if (!enabled) return;
                 const c = getCtx();
-                if (!c) return;
+                if (!c || c.state !== 'running') return;
 
-                const now = c.currentTime + timeOffset;
+                const out = getMasterOut(c);
+                const now = c.currentTime + Math.max(0.004, timeOffset);
                 const jitter = 0.94 + Math.random() * 0.12;
+                const clampedInt = Math.min(1.15, intensity);
 
                 // 1. Crisp hard tile click (cached bandpass noise burst)
                 const noise = c.createBufferSource();
@@ -1456,12 +1561,13 @@
                 bp.Q.setValueAtTime(2.4, now);
 
                 const clickGain = c.createGain();
-                clickGain.gain.setValueAtTime(0.65 * intensity, now);
-                clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
+                clickGain.gain.setValueAtTime(0.0001, now);
+                clickGain.gain.linearRampToValueAtTime(0.48 * clampedInt, now + 0.002);
+                clickGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
 
                 noise.connect(bp);
                 bp.connect(clickGain);
-                clickGain.connect(c.destination);
+                clickGain.connect(out);
                 noise.start(now);
 
                 // 2. Acrylic/bone resonant clack overtone
@@ -1471,13 +1577,14 @@
                 oscHi.frequency.exponentialRampToValueAtTime(760 * jitter, now + 0.022);
 
                 const hiGain = c.createGain();
-                hiGain.gain.setValueAtTime(0.28 * intensity, now);
-                hiGain.gain.exponentialRampToValueAtTime(0.001, now + 0.024);
+                hiGain.gain.setValueAtTime(0.0001, now);
+                hiGain.gain.linearRampToValueAtTime(0.22 * clampedInt, now + 0.002);
+                hiGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
 
                 oscHi.connect(hiGain);
-                hiGain.connect(c.destination);
+                hiGain.connect(out);
                 oscHi.start(now);
-                oscHi.stop(now + 0.026);
+                oscHi.stop(now + 0.028);
 
                 // 3. Warm wooden tabletop body thud
                 const oscLo = c.createOscillator();
@@ -1486,13 +1593,14 @@
                 oscLo.frequency.exponentialRampToValueAtTime(68, now + 0.048);
 
                 const loGain = c.createGain();
-                loGain.gain.setValueAtTime(0.42 * intensity, now);
-                loGain.gain.exponentialRampToValueAtTime(0.001, now + 0.052);
+                loGain.gain.setValueAtTime(0.0001, now);
+                loGain.gain.linearRampToValueAtTime(0.32 * clampedInt, now + 0.003);
+                loGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.054);
 
                 oscLo.connect(loGain);
-                loGain.connect(c.destination);
+                loGain.connect(out);
                 oscLo.start(now);
-                oscLo.stop(now + 0.055);
+                oscLo.stop(now + 0.058);
             };
 
             // Rapid crisp 4-tile dealing clack cascade (每家一次拿4張牌的清脆摸牌聲)
@@ -1500,29 +1608,31 @@
                 if (!enabled) return;
                 const hits = Math.min(4, Math.max(1, count));
                 for (let i = 0; i < hits; i++) {
-                    playTileClack(0.42 + i * 0.05, i * 0.026);
+                    playTileClack(0.40 + i * 0.04, 0.005 + i * 0.028);
                 }
             };
 
             // Bright floral chime + soft tap when exposing flowers (補花提示音)
             const playFlowerReveal = () => {
                 if (!enabled) return;
-                playTileClack(0.65);
+                playTileClack(0.58);
                 const c = getCtx();
-                if (!c) return;
+                if (!c || c.state !== 'running') return;
+                const out = getMasterOut(c);
                 const notes = [659.25, 880];
                 notes.forEach((freq, i) => {
-                    const start = c.currentTime + i * 0.055;
+                    const start = c.currentTime + 0.008 + i * 0.055;
                     const osc = c.createOscillator();
                     osc.type = 'sine';
                     osc.frequency.setValueAtTime(freq, start);
                     const g = c.createGain();
-                    g.gain.setValueAtTime(0.11, start);
-                    g.gain.exponentialRampToValueAtTime(0.001, start + 0.2);
+                    g.gain.setValueAtTime(0.0001, start);
+                    g.gain.linearRampToValueAtTime(0.10, start + 0.008);
+                    g.gain.exponentialRampToValueAtTime(0.0001, start + 0.21);
                     osc.connect(g);
-                    g.connect(c.destination);
+                    g.connect(out);
                     osc.start(start);
-                    osc.stop(start + 0.22);
+                    osc.stop(start + 0.23);
                 });
             };
 
@@ -1530,51 +1640,50 @@
             const playTileSelect = () => {
                 if (!enabled) return;
                 const c = getCtx();
-                if (!c) return;
-                const now = c.currentTime;
+                if (!c || c.state !== 'running') return;
+                const out = getMasterOut(c);
+                const now = c.currentTime + 0.004;
                 const osc = c.createOscillator();
                 osc.type = 'sine';
                 osc.frequency.setValueAtTime(1500, now);
                 osc.frequency.exponentialRampToValueAtTime(980, now + 0.018);
 
                 const g = c.createGain();
-                g.gain.setValueAtTime(0.12, now);
-                g.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
+                g.gain.setValueAtTime(0.0001, now);
+                g.gain.linearRampToValueAtTime(0.11, now + 0.002);
+                g.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
 
                 osc.connect(g);
-                g.connect(c.destination);
+                g.connect(out);
                 osc.start(now);
-                osc.stop(now + 0.022);
+                osc.stop(now + 0.025);
             };
 
             // Cascading ivory dice rattle on table
             const playDiceRoll = () => {
                 if (!enabled) return;
                 const c = getCtx();
-                if (!c) return;
-                const hitTimes = [0, 0.09, 0.17, 0.27, 0.38, 0.52, 0.68, 0.88];
+                if (!c || c.state !== 'running') return;
+                const out = getMasterOut(c);
+                const hitTimes = [0.02, 0.11, 0.19, 0.29, 0.40, 0.54, 0.70, 0.90];
                 hitTimes.forEach((dt, idx) => {
-                    setTimeout(() => {
-                        if (!enabled) return;
-                        const cc = getCtx();
-                        if (!cc) return;
-                        const now = cc.currentTime;
-                        const freq = 2200 + Math.random() * 900 - idx * 80;
-                        const osc = cc.createOscillator();
-                        osc.type = 'triangle';
-                        osc.frequency.setValueAtTime(freq, now);
-                        osc.frequency.exponentialRampToValueAtTime(600, now + 0.025);
+                    const start = c.currentTime + dt;
+                    const freq = 2200 + Math.random() * 900 - idx * 80;
+                    const osc = c.createOscillator();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, start);
+                    osc.frequency.exponentialRampToValueAtTime(600, start + 0.025);
 
-                        const g = cc.createGain();
-                        const vol = Math.max(0.08, 0.24 - idx * 0.018);
-                        g.gain.setValueAtTime(vol, now);
-                        g.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
+                    const g = c.createGain();
+                    const vol = Math.max(0.07, 0.20 - idx * 0.015);
+                    g.gain.setValueAtTime(0.0001, start);
+                    g.gain.linearRampToValueAtTime(vol, start + 0.002);
+                    g.gain.exponentialRampToValueAtTime(0.0001, start + 0.029);
 
-                        osc.connect(g);
-                        g.connect(cc.destination);
-                        osc.start(now);
-                        osc.stop(now + 0.03);
-                    }, dt * 1000);
+                    osc.connect(g);
+                    g.connect(out);
+                    osc.start(start);
+                    osc.stop(start + 0.032);
                 });
             };
 
@@ -1582,22 +1691,24 @@
             const playWinChime = () => {
                 if (!enabled) return;
                 const c = getCtx();
-                if (!c) return;
+                if (!c || c.state !== 'running') return;
+                const out = getMasterOut(c);
                 const notes = [523.25, 659.25, 783.99, 1046.5];
                 notes.forEach((freq, i) => {
-                    const start = c.currentTime + i * 0.075;
+                    const start = c.currentTime + 0.01 + i * 0.075;
                     const osc = c.createOscillator();
                     osc.type = 'triangle';
                     osc.frequency.setValueAtTime(freq, start);
 
                     const g = c.createGain();
-                    g.gain.setValueAtTime(0.18, start);
-                    g.gain.exponentialRampToValueAtTime(0.001, start + 0.32);
+                    g.gain.setValueAtTime(0.0001, start);
+                    g.gain.linearRampToValueAtTime(0.16, start + 0.008);
+                    g.gain.exponentialRampToValueAtTime(0.0001, start + 0.34);
 
                     osc.connect(g);
-                    g.connect(c.destination);
+                    g.connect(out);
                     osc.start(start);
-                    osc.stop(start + 0.34);
+                    osc.stop(start + 0.36);
                 });
             };
 
@@ -1629,8 +1740,8 @@
                 } catch (e) {}
             };
 
-            // Play a pre-generated neural voice clip from the player's MP3 audio sprite
-            const playVoiceClip = (playerIdx, clipKey, fallbackText, volume = 1.0) => {
+            // Play a pre-generated neural voice clip with smooth anti-pop attack/release envelopes
+            const playVoiceClip = (playerIdx, clipKey, fallbackText, volume = 0.92, delaySec = 0.01) => {
                 if (!enabled) return;
                 const seat = ((playerIdx % 4) + 4) % 4;
                 const seatEntry = VOICE_SPRITE_MANIFEST[String(seat)];
@@ -1646,7 +1757,7 @@
                         return;
                     }
                     const c = getCtx();
-                    if (!c) return;
+                    if (!c || c.state !== 'running') return;
 
                     stopActiveVoice();
                     const [startSec, durSec] = timing;
@@ -1657,24 +1768,32 @@
                     src.buffer = audioBuf;
 
                     const gain = c.createGain();
-                    const now = c.currentTime;
-                    gain.gain.setValueAtTime(volume, now);
-                    // Smooth 15ms tail fade to prevent click at clip end
-                    if (safeDur > 0.03) {
-                        gain.gain.setValueAtTime(volume, now + safeDur - 0.015);
-                        gain.gain.linearRampToValueAtTime(0.001, now + safeDur);
+                    const startAt = c.currentTime + Math.max(0.006, delaySec);
+                    // Smooth 8ms fade-in and 18ms fade-out eliminate onset/offset clicks completely
+                    gain.gain.setValueAtTime(0.0001, startAt);
+                    gain.gain.linearRampToValueAtTime(volume, startAt + 0.008);
+                    if (safeDur > 0.04) {
+                        gain.gain.setValueAtTime(volume, startAt + safeDur - 0.018);
+                        gain.gain.linearRampToValueAtTime(0.0001, startAt + safeDur);
                     }
 
                     src.connect(gain);
-                    gain.connect(c.destination);
+                    gain.connect(getMasterOut(c));
                     activeVoiceSource = src;
+                    activeVoiceGain = gain;
                     src.onended = () => {
-                        if (activeVoiceSource === src) activeVoiceSource = null;
+                        if (activeVoiceSource === src) {
+                            activeVoiceSource = null;
+                            activeVoiceGain = null;
+                        }
                     };
                     try {
-                        src.start(now, safeOffset, safeDur);
+                        src.start(startAt, safeOffset, safeDur);
                     } catch (e) {
-                        if (activeVoiceSource === src) activeVoiceSource = null;
+                        if (activeVoiceSource === src) {
+                            activeVoiceSource = null;
+                            activeVoiceGain = null;
+                        }
                     }
                 };
 
@@ -1688,25 +1807,25 @@
                 }
             };
 
-            // Spoken tile announcement on discard (e.g., "二條", "九筒", "紅中")
+            // Spoken tile announcement spaced 55ms after tile clack ("啪！… 二條") so clack and voice never clip
             const speakTile = (playerIdx, tileKey) => {
                 if (!enabled || !tileKey) return;
                 const label = TILE_LABELS[tileKey];
                 if (!label) return;
-                playVoiceClip(playerIdx, tileKey, label, 0.96);
+                playVoiceClip(playerIdx, tileKey, label, 0.90, 0.055);
             };
 
             // Spoken "補花！" announcement with floral sound
             const speakFlower = (playerIdx) => {
                 if (!enabled) return;
                 playFlowerReveal();
-                playVoiceClip(playerIdx, 'FLOWER', '補花！', 1.0);
+                playVoiceClip(playerIdx, 'FLOWER', '補花！', 0.92, 0.065);
             };
 
             // Spoken call for 吃 / 碰 / 槓 / 胡 / 自摸 using 2 Male + 2 Female neural voices
             const speakAction = (playerIdx, actionType, isSelfDraw = false) => {
                 if (!enabled) return;
-                playTileClack(actionType === 'HU' ? 1.35 : 1.15);
+                playTileClack(actionType === 'HU' ? 1.15 : 1.0);
                 if (actionType === 'HU') playWinChime();
 
                 const clipKey = actionType === 'HU' ? (isSelfDraw ? 'ZIMO' : 'HU') : actionType;
@@ -1719,10 +1838,12 @@
                 };
                 const phrase = textMap[clipKey];
                 if (!phrase) return;
-                playVoiceClip(playerIdx, clipKey, phrase, 1.05);
+                playVoiceClip(playerIdx, clipKey, phrase, 0.96, 0.045);
             };
 
             return {
+                preloadAllAssets,
+                prepareAndUnlock,
                 unlock,
                 setEnabled,
                 playTileClack,
@@ -4343,111 +4464,308 @@
             );
         });
 
-        // --- Game Over & Money Settlement Modal ---
+        // --- Pre-Game Asset Preloader & Start Overlay ---
+
+        const PreloadStartOverlay = memo(({ progress, ready, starting, soundEnabled, styleName, onToggleSound, onOpenStylePicker, onStart }) => {
+            return (
+                <div className="fixed inset-0 z-[95] bg-[#061810]/85 backdrop-blur-md flex items-center justify-center p-4">
+                    <div className="relative w-full max-w-md rounded-3xl border border-amber-400/45 bg-gradient-to-b from-[#113725] via-[#0c291b] to-[#081c13] p-6 sm:p-7 text-center shadow-[0_24px_70px_rgba(0,0,0,0.75)] overflow-hidden animate-pop">
+                        {/* Subtle top champagne-gold accent line */}
+                        <div className="absolute inset-x-8 top-0 h-[2px] bg-gradient-to-r from-transparent via-amber-300/80 to-transparent" />
+
+                        {/* Decorative 4-tile emblem */}
+                        <div className="flex items-center justify-center gap-2 mb-4">
+                            {['h5', 'h6', 'h7', 'b8'].map((k, idx) => (
+                                <div
+                                    key={k}
+                                    className="w-[42px] h-[58px] sm:w-[48px] sm:h-[66px] shadow-lg"
+                                    style={{ transform: `rotate(${(idx - 1.5) * 4}deg) translateY(${Math.abs(idx - 1.5) * 2}px)` }}
+                                >
+                                    <TileArt tileKey={k} />
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-amber-400/15 border border-amber-300/30 text-amber-200 text-[11px] font-bold mb-2">
+                            <span>台灣十六張</span>
+                            <span className="text-amber-300/40">·</span>
+                            <span>底 {BASE_SCORE} / 台 {TAI_SCORE}</span>
+                        </div>
+
+                        <h1 className="text-2xl sm:text-3xl font-black tracking-wide bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-400 bg-clip-text text-transparent mb-1.5">
+                            正宗台灣麻將
+                        </h1>
+                        <p className="text-xs text-emerald-100/75 mb-5">
+                            四方位牌山 · 鐵八墩 · 暗槓計台 · 四聲線真人報牌
+                        </p>
+
+                        {/* Preload progress bar */}
+                        <div className="bg-black/30 border border-emerald-400/20 rounded-2xl p-3.5 mb-5">
+                            <div className="flex items-center justify-between text-xs mb-2">
+                                <span className={ready ? 'text-emerald-300 font-bold' : 'text-amber-200/90 font-semibold'}>
+                                    {starting
+                                        ? '正在暖機音訊與解碼語音...'
+                                        : ready
+                                            ? '✓ 牌面與四聲線語音素材已就緒'
+                                            : (progress.label || '正在載入牌面與語音素材...')}
+                                </span>
+                                <span className="font-mono font-bold text-amber-300">
+                                    {progress.percent}%
+                                </span>
+                            </div>
+                            <div className="h-2 w-full rounded-full bg-black/45 overflow-hidden border border-white/10">
+                                <div
+                                    className="h-full rounded-full bg-gradient-to-r from-emerald-400 via-amber-300 to-yellow-400 transition-all duration-200"
+                                    style={{ width: `${progress.percent}%` }}
+                                />
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            disabled={!ready || starting}
+                            onClick={onStart}
+                            className={`
+                                touch-target w-full py-3.5 rounded-2xl font-black text-base tracking-wider shadow-xl transition-all
+                                ${ready && !starting
+                                    ? 'bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-stone-950 hover:brightness-105 active:scale-[0.98] cursor-pointer shadow-[0_8px_28px_rgba(251,191,36,0.32)]'
+                                    : 'bg-white/10 text-white/45 border border-white/10 cursor-wait'}
+                            `}
+                        >
+                            {starting ? '準備開桌中...' : ready ? '開始牌局' : '素材載入中...'}
+                        </button>
+
+                        <div className="mt-3.5 flex items-center justify-center gap-2">
+                            <button
+                                type="button"
+                                onClick={onOpenStylePicker}
+                                className="touch-target px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-amber-300/30 text-amber-100 text-xs font-bold transition active:scale-95"
+                            >
+                                🀄 牌面：{styleName}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={onToggleSound}
+                                className="touch-target px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-emerald-100 text-xs font-bold transition active:scale-95"
+                            >
+                                {soundEnabled ? '🔊 語音音效開' : '🔇 已靜音'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        });
+
+        // --- Game Over & Money Settlement Modal (Emerald Jade & Champagne Gold · All 4 Hands Revealed) ---
 
         const GameOverModal = ({ state, onNextRound, onResetMatch }) => {
             const winInfo = state.winInfo;
-            const winner = winInfo != null ? state.players[winInfo.winnerIdx] : null;
+            const winnerIdx = winInfo != null ? winInfo.winnerIdx : -1;
+            const winner = winnerIdx >= 0 ? state.players[winnerIdx] : null;
             const roundLabel = getRoundLabel(state.roundWind, state.dealerCount, state.lianZhuang);
 
+            // Show winner first, then remaining 3 seats in counter-clockwise order (or 0..3 on draw)
+            const displayOrder = winnerIdx >= 0
+                ? [winnerIdx, (winnerIdx + 1) % 4, (winnerIdx + 2) % 4, (winnerIdx + 3) % 4]
+                : [0, 1, 2, 3];
+
             return (
-                <div className="fixed inset-0 z-[100] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="w-full max-w-md bg-white p-5 sm:p-7 rounded-2xl text-center shadow-2xl border-4 border-red-500 max-h-[90dvh] overflow-y-auto thin-scroll animate-pop text-stone-900">
-                        <div className="text-xs font-bold text-stone-500 mb-1">
-                            {roundLabel} · 底 {BASE_SCORE} / 台 {TAI_SCORE}
-                        </div>
+                <div className="fixed inset-0 z-[100] bg-[#05140d]/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4">
+                    <div className="relative w-full max-w-3xl rounded-3xl border border-amber-400/45 bg-gradient-to-b from-[#113624] via-[#0c281a] to-[#081b12] p-4 sm:p-6 shadow-[0_24px_75px_rgba(0,0,0,0.8)] max-h-[92dvh] flex flex-col overflow-hidden animate-pop text-emerald-50">
+                        {/* Subtle brushed-gold top accent */}
+                        <div className="absolute inset-x-10 top-0 h-[2px] bg-gradient-to-r from-transparent via-amber-300/75 to-transparent pointer-events-none" />
 
-                        <h2 className="text-2xl sm:text-3xl font-black mb-2 text-red-600 drop-shadow-sm">
-                            {winInfo && winner ? `${winner.name} ${winInfo.isSelfDraw ? '自摸' : '胡牌'}！` : state.message}
-                        </h2>
+                        {/* Header: Round Wind + Winner/Draw Title + Tai Breakdown */}
+                        <div className="shrink-0 text-center pb-3 border-b border-amber-300/20">
+                            <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-black/35 border border-amber-300/25 text-[11px] font-bold text-amber-200/90 mb-2">
+                                <span>{roundLabel}</span>
+                                <span className="text-amber-300/40">·</span>
+                                <span className="font-mono">底 {BASE_SCORE} / 台 {TAI_SCORE}</span>
+                            </div>
 
-                        {winInfo && (
-                            <>
-                                <div className="text-3xl font-black text-amber-600 mb-2">
-                                    共 {winInfo.total} 台
-                                </div>
-                                <div className="flex flex-wrap justify-center gap-1.5 mb-3">
+                            <div className="flex flex-wrap items-center justify-center gap-2.5 mb-2">
+                                <h2 className="text-xl sm:text-2xl font-black tracking-wide bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-400 bg-clip-text text-transparent">
+                                    {winInfo && winner
+                                        ? `🏆 ${winner.name} ${winInfo.isSelfDraw ? '自摸' : '胡牌'}`
+                                        : '流局 · 鐵八墩臭莊'}
+                                </h2>
+                                {winInfo && (
+                                    <span className="px-3 py-0.5 rounded-full bg-gradient-to-r from-amber-400/25 to-yellow-500/20 border border-amber-300/55 text-amber-200 text-sm sm:text-base font-black shadow-sm">
+                                        共 {winInfo.total} 台
+                                    </span>
+                                )}
+                            </div>
+
+                            {winInfo && winInfo.reasons && winInfo.reasons.length > 0 && (
+                                <div className="flex flex-wrap justify-center gap-1.5">
                                     {winInfo.reasons.map((r, i) => (
-                                        <span key={i} className="px-2.5 py-0.5 rounded-lg bg-red-50 border border-red-200 text-xs font-bold text-red-700">
+                                        <span
+                                            key={i}
+                                            className="px-2.5 py-0.5 rounded-lg bg-amber-400/15 border border-amber-300/35 text-[11px] font-bold text-amber-100"
+                                        >
                                             {r}
                                         </span>
                                     ))}
                                 </div>
-                                {winner && (
-                                    <div className="bg-emerald-950/95 rounded-xl p-2.5 mb-3 flex flex-wrap justify-center gap-1">
-                                        {winner.flowers.length > 0 && (
-                                            <div className="flex gap-[1px] bg-amber-400/20 rounded px-1 py-0.5 mr-1">
-                                                {winner.flowers.map((t, i) => (
-                                                    <div key={`fl-${i}`} className="w-[20px] h-[27px]">
+                            )}
+                        </div>
+
+                        {/* All 4 Players' Revealed Hands & Money Settlement */}
+                        <div className="flex-1 min-h-0 overflow-y-auto thin-scroll py-3 space-y-2.5">
+                            {displayOrder.map(idx => {
+                                const p = state.players[idx];
+                                const isWinner = idx === winnerIdx;
+                                const isBanker = idx === state.banker;
+                                const isLoser = !!(winInfo && !winInfo.isSelfDraw && idx === state.lastDiscardPlayer);
+                                const delta = winInfo?.deltas ? winInfo.deltas[idx] : 0;
+
+                                // Prepare sorted concealed tiles + separated winning tile for the winner
+                                let concealedList = [...p.tiles];
+                                let highlightWinTile = null;
+                                if (isWinner && winInfo && winInfo.winTile) {
+                                    highlightWinTile = winInfo.winTile;
+                                    if (winInfo.isSelfDraw) {
+                                        const wi = concealedList.findIndex(t => t.uid === winInfo.winTile.uid);
+                                        if (wi !== -1) concealedList.splice(wi, 1);
+                                    }
+                                }
+                                concealedList.sort((a, b) => a.key.localeCompare(b.key));
+
+                                return (
+                                    <div
+                                        key={idx}
+                                        className={`rounded-2xl p-2.5 sm:p-3 transition ${
+                                            isWinner
+                                                ? 'bg-gradient-to-r from-amber-400/15 via-emerald-900/60 to-amber-500/10 border border-amber-300/55 shadow-[0_0_24px_rgba(251,191,36,0.12)]'
+                                                : 'bg-black/30 border border-emerald-400/20'
+                                        }`}
+                                    >
+                                        {/* Player Row Header */}
+                                        <div className="flex items-center justify-between gap-2 mb-2">
+                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                <span
+                                                    className={`px-1.5 py-[1px] rounded text-[10px] font-black ${
+                                                        isBanker
+                                                            ? 'bg-amber-400 text-stone-950'
+                                                            : 'bg-emerald-800/80 border border-emerald-400/30 text-amber-200'
+                                                    }`}
+                                                >
+                                                    {getSeatWind(idx, state.banker)}{isBanker ? '·莊' : ''}
+                                                </span>
+                                                <span className={`text-xs sm:text-sm font-extrabold ${isWinner ? 'text-amber-200' : 'text-emerald-50'}`}>
+                                                    {p.name}
+                                                </span>
+                                                {isWinner && (
+                                                    <span className="px-2 py-[1px] rounded-full bg-amber-400/25 border border-amber-300/60 text-amber-200 text-[10px] font-black">
+                                                        {winInfo.isSelfDraw ? '自摸贏家' : '胡牌贏家'}
+                                                    </span>
+                                                )}
+                                                {isLoser && (
+                                                    <span className="px-2 py-[1px] rounded-full bg-orange-400/20 border border-orange-300/45 text-orange-200 text-[10px] font-bold">
+                                                        放槍
+                                                    </span>
+                                                )}
+                                                {p.flowers.length > 0 && (
+                                                    <span className="text-[10px] text-amber-200/70 font-semibold">
+                                                        花 {p.flowers.length}
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            <div className="flex items-center gap-2 shrink-0 font-mono">
+                                                <span className="text-xs sm:text-sm font-bold text-emerald-100/90">
+                                                    {formatMoney(state.playerMoney[idx])}
+                                                </span>
+                                                {delta !== 0 && (
+                                                    <span
+                                                        className={`px-1.5 py-0.5 rounded-md text-xs font-black ${
+                                                            delta > 0
+                                                                ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
+                                                                : 'bg-orange-500/15 border border-orange-300/35 text-orange-300'
+                                                        }`}
+                                                    >
+                                                        {delta > 0 ? `+${delta.toLocaleString('en-US')}` : delta.toLocaleString('en-US')}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+
+                                        {/* Full Revealed Hand (Flowers + Open/Concealed Kong Sets + Concealed Tiles + Win Tile) */}
+                                        <div className="flex flex-wrap items-end gap-1 sm:gap-1.5">
+                                            {p.flowers.length > 0 && (
+                                                <div className="flex items-center gap-[1px] bg-amber-400/15 border border-amber-300/25 rounded-lg px-1 py-0.5">
+                                                    {p.flowers.map((t, i) => (
+                                                        <div key={`fl-${t.uid ?? i}`} className="w-[21px] h-[29px] sm:w-[26px] sm:h-[36px] shrink-0">
+                                                            <PortraitTileImg tileKey={t.key} />
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+
+                                            {p.openSets.map((set, si) => {
+                                                const isAnGang = isConcealedKongSet(set);
+                                                return (
+                                                    <div
+                                                        key={`open-${si}`}
+                                                        className={`flex items-center gap-[1px] rounded-lg px-1 py-0.5 ${
+                                                            isAnGang
+                                                                ? 'bg-indigo-900/55 border border-amber-300/50'
+                                                                : 'bg-white/10 border border-white/10'
+                                                        }`}
+                                                    >
+                                                        {set.map((t, ti) => (
+                                                            <div key={t.uid ?? ti} className="w-[21px] h-[29px] sm:w-[26px] sm:h-[36px] shrink-0">
+                                                                <PortraitTileImg tileKey={t.key} />
+                                                            </div>
+                                                        ))}
+                                                        {isAnGang && (
+                                                            <span className="text-[9px] font-black text-amber-200 ml-1 pr-0.5 whitespace-nowrap">
+                                                                暗槓
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                );
+                                            })}
+
+                                            <div className="flex flex-wrap items-end gap-[2px]">
+                                                {concealedList.map((t, i) => (
+                                                    <div key={t.uid ?? i} className="w-[23px] h-[32px] sm:w-[29px] sm:h-[40px] shrink-0">
                                                         <PortraitTileImg tileKey={t.key} />
                                                     </div>
                                                 ))}
                                             </div>
-                                        )}
-                                        {winner.openSets.map((set, si) => {
-                                            const isAnGang = isConcealedKongSet(set);
-                                            return (
-                                                <div key={`open-${si}`} className={`flex items-center gap-[1px] rounded px-1 py-0.5 mr-1 ${isAnGang ? 'bg-indigo-800/70 border border-amber-300/60' : 'bg-white/10'}`}>
-                                                    {set.map((t, ti) => (
-                                                        <div key={t.uid ?? ti} className="w-[20px] h-[27px]">
-                                                            <PortraitTileImg tileKey={t.key} />
-                                                        </div>
-                                                    ))}
-                                                    {isAnGang && <span className="text-[9px] font-black text-amber-200 ml-1">暗槓</span>}
-                                                </div>
-                                            );
-                                        })}
-                                        {winner.tiles.map((t, i) => (
-                                            <div key={t.uid ?? i} className="w-[22px] h-[30px]">
-                                                <PortraitTileImg tileKey={t.key} />
-                                            </div>
-                                        ))}
-                                        {!winInfo.isSelfDraw && winInfo.winTile && (
-                                            <div className="ml-1.5 w-[22px] h-[30px] ring-2 ring-amber-400 rounded">
-                                                <PortraitTileImg tileKey={winInfo.winTile.key} />
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
-                            </>
-                        )}
 
-                        {/* 4-Player Money Settlement */}
-                        <div className="grid grid-cols-2 gap-1.5 mb-4 text-left">
-                            {state.players.map((p, idx) => {
-                                const delta = winInfo?.deltas ? winInfo.deltas[idx] : 0;
-                                return (
-                                    <div key={idx} className="bg-stone-100 rounded-xl px-3 py-2 border border-stone-200 flex items-center justify-between">
-                                        <div>
-                                            <div className="text-xs font-bold text-stone-800">
-                                                {getSeatWind(idx, state.banker)} · {p.name}
-                                            </div>
-                                            <div className="text-xs font-mono font-bold text-stone-600">
-                                                {formatMoney(state.playerMoney[idx])}
-                                            </div>
+                                            {highlightWinTile && (
+                                                <div className="relative ml-1 sm:ml-2 shrink-0">
+                                                    <div className="w-[24px] h-[34px] sm:w-[31px] sm:h-[43px] rounded ring-2 ring-amber-300 shadow-[0_0_14px_rgba(251,191,36,0.65)]">
+                                                        <PortraitTileImg tileKey={highlightWinTile.key} />
+                                                    </div>
+                                                    <span className="absolute -top-2 -right-1.5 px-1 py-[0.5px] rounded-full bg-amber-300 text-stone-950 text-[8px] font-black leading-none shadow">
+                                                        {winInfo.isSelfDraw ? '摸' : '胡'}
+                                                    </span>
+                                                </div>
+                                            )}
                                         </div>
-                                        {delta !== 0 && (
-                                            <span className={`text-xs font-mono font-black ${delta > 0 ? 'text-emerald-600' : 'text-red-600'}`}>
-                                                {delta > 0 ? `+${delta}` : delta}
-                                            </span>
-                                        )}
                                     </div>
                                 );
                             })}
                         </div>
 
-                        <div className="flex gap-2">
+                        {/* Action Buttons */}
+                        <div className="shrink-0 pt-3 border-t border-amber-300/20 flex gap-2.5">
                             <button
+                                type="button"
                                 onClick={onNextRound}
-                                className="touch-target flex-1 py-3 bg-gradient-to-r from-emerald-600 to-emerald-800 text-white text-base font-bold rounded-xl hover:from-emerald-500 hover:to-emerald-700 shadow-lg active:scale-95 transition"
+                                className="touch-target flex-1 py-3 bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-stone-950 text-sm sm:text-base font-black rounded-2xl hover:brightness-105 shadow-[0_6px_22px_rgba(251,191,36,0.28)] active:scale-[0.98] transition"
                             >
                                 下一局（擲骰）
                             </button>
                             <button
+                                type="button"
                                 onClick={onResetMatch}
-                                className="touch-target px-4 py-3 bg-stone-200 text-stone-700 text-sm font-bold rounded-xl hover:bg-stone-300 active:scale-95 transition"
+                                className="touch-target px-5 py-3 bg-white/10 hover:bg-white/20 border border-amber-200/25 text-amber-100 text-sm font-bold rounded-2xl active:scale-[0.98] transition"
                             >
-                                新將
+                                開新將
                             </button>
                         </div>
                     </div>
@@ -5088,6 +5406,10 @@
                 }
             });
             const [showStylePicker, setShowStylePicker] = useState(false);
+            const [loadProgress, setLoadProgress] = useState({ percent: 0, label: '正在載入牌面與語音素材...' });
+            const [assetsReady, setAssetsReady] = useState(false);
+            const [startingMatch, setStartingMatch] = useState(false);
+            const startingMatchRef = useRef(false);
             const lastSpokenSeqRef = useRef(0);
             const lastDealBatchSeqRef = useRef(0);
             const lastFlowerSeqRef = useRef(0);
@@ -5096,16 +5418,36 @@
 
             const handleSelectTileStyle = useCallback((id) => {
                 if (!TILE_STYLE_MAP[id]) return;
+                try {
+                    Object.keys(TILE_LABELS).forEach((k) => getCachedTileSvgObj(k, id, false));
+                    getCachedTileSvgObj('', id, true);
+                } catch (e) {}
                 setTileStyle(id);
                 try { window.localStorage.setItem('mahjong_tile_style', id); } catch (e) {}
                 SoundEngine.playTileSelect();
             }, []);
 
+            // Preload all 4 neural voice MP3 sprites, calligraphy fonts, and SVG tile cache before game starts
             useEffect(() => {
-                dispatch({ type: 'START_MATCH' });
+                let cancelled = false;
+                try {
+                    Object.keys(TILE_LABELS).forEach((k) => getCachedTileSvgObj(k, tileStyle, false));
+                    getCachedTileSvgObj('', tileStyle, true);
+                } catch (e) {}
+
+                SoundEngine.preloadAllAssets((info) => {
+                    if (!cancelled && info) setLoadProgress(info);
+                }).then(() => {
+                    if (!cancelled) {
+                        setLoadProgress({ percent: 100, label: '素材載入完成' });
+                        setAssetsReady(true);
+                    }
+                });
+
+                return () => { cancelled = true; };
             }, []);
 
-            // Unlock browser AudioContext & decode preloaded neural voice sprites ONCE on first user gesture
+            // Unlock browser AudioContext & decode preloaded neural voice sprites on first user gesture
             useEffect(() => {
                 const handleUnlock = () => SoundEngine.unlock();
                 window.addEventListener('pointerdown', handleUnlock, { passive: true, once: true });
@@ -5114,6 +5456,28 @@
                     window.removeEventListener('pointerdown', handleUnlock);
                     window.removeEventListener('keydown', handleUnlock);
                 };
+            }, []);
+
+            const handleStartGame = useCallback(async () => {
+                if (startingMatchRef.current) return;
+                startingMatchRef.current = true;
+                setStartingMatch(true);
+                try {
+                    await SoundEngine.prepareAndUnlock();
+                } catch (e) {}
+                startingMatchRef.current = false;
+                setStartingMatch(false);
+                dispatch({ type: 'START_MATCH' });
+            }, []);
+
+            const handleToggleSound = useCallback(() => {
+                SoundEngine.unlock();
+                setSoundEnabled(v => !v);
+            }, []);
+
+            const handleOpenStylePicker = useCallback(() => {
+                SoundEngine.unlock();
+                setShowStylePicker(true);
             }, []);
 
             useEffect(() => {
@@ -5547,6 +5911,18 @@
                             )}
                         </div>
 
+                        {state.state === 'START' && (
+                            <PreloadStartOverlay
+                                progress={loadProgress}
+                                ready={assetsReady}
+                                starting={startingMatch}
+                                soundEnabled={soundEnabled}
+                                styleName={currentStyleObj.name}
+                                onToggleSound={handleToggleSound}
+                                onOpenStylePicker={handleOpenStylePicker}
+                                onStart={handleStartGame}
+                            />
+                        )}
                         {state.state === 'GAME_OVER' && (
                             <GameOverModal state={state} onNextRound={handleNextRound} onResetMatch={handleResetMatch} />
                         )}
@@ -5650,6 +6026,20 @@
                                 openWallIdx={state.wall.openWallIdx}
                                 roundLabel={roundLabel}
                                 onSkip={handleStartDealing}
+                            />
+                        )}
+
+                        {/* Pre-Game Asset Preloader & Start Overlay */}
+                        {state.state === 'START' && (
+                            <PreloadStartOverlay
+                                progress={loadProgress}
+                                ready={assetsReady}
+                                starting={startingMatch}
+                                soundEnabled={soundEnabled}
+                                styleName={currentStyleObj.name}
+                                onToggleSound={handleToggleSound}
+                                onOpenStylePicker={handleOpenStylePicker}
+                                onStart={handleStartGame}
                             />
                         )}
 
