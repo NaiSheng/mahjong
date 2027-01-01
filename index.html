@@ -212,6 +212,44 @@
             width: min(4.4vh, calc((98cqw - 14px) / var(--top-slots, 16.5) * 0.86));
             aspect-ratio: 7 / 9.8;
         }
+
+        /* Opening 4-tile dealing swoop & flower replacement bloom animations (GPU-composited) */
+        @keyframes dealFromTop {
+            0%   { transform: translate3d(0, -24px, 0) scale(0.82); opacity: 0; }
+            70%  { transform: translate3d(0, 2px, 0) scale(1.03); opacity: 1; }
+            100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+        }
+        @keyframes dealFromBottom {
+            0%   { transform: translate3d(0, 24px, 0) scale(0.82); opacity: 0; }
+            70%  { transform: translate3d(0, -2px, 0) scale(1.03); opacity: 1; }
+            100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+        }
+        @keyframes dealFromRight {
+            0%   { transform: translate3d(24px, 0, 0) scale(0.82); opacity: 0; }
+            70%  { transform: translate3d(-2px, 0, 0) scale(1.03); opacity: 1; }
+            100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+        }
+        @keyframes dealFromLeft {
+            0%   { transform: translate3d(-24px, 0, 0) scale(0.82); opacity: 0; }
+            70%  { transform: translate3d(2px, 0, 0) scale(1.03); opacity: 1; }
+            100% { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }
+        }
+        @keyframes flowerBloom {
+            0%   { transform: scale(0.4) rotate(-10deg); opacity: 0; box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.9); }
+            60%  { transform: scale(1.18) rotate(3deg); opacity: 1; box-shadow: 0 0 0 5px rgba(251, 191, 36, 0.45); }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; box-shadow: 0 0 0 0 rgba(251, 191, 36, 0); }
+        }
+
+        .deal-in-bottom { animation: dealFromTop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .deal-in-top    { animation: dealFromBottom 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .deal-in-left   { animation: dealFromRight 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .deal-in-right  { animation: dealFromLeft 0.24s cubic-bezier(0.22, 1, 0.36, 1) both; }
+        .tile-flower-bloom { animation: flowerBloom 0.42s cubic-bezier(0.18, 0.89, 0.32, 1.28) both; }
+        .tile-flower-highlight {
+            transform: translate3d(0, -10px, 0);
+            box-shadow: 0 0 0 2px #fbbf24, 0 0 14px rgba(251, 191, 36, 0.8);
+            border-radius: 6px;
+        }
     </style>
 </head>
 
@@ -1236,18 +1274,20 @@
 
         const isFlowerTile = (tile) => !!(tile && (tile.key.startsWith('f') || tile.key.startsWith('s')));
 
-        // --- Audio & 4-Player Voice Engine (2 Male, 2 Female) ---
-        // Seat 0 (玩家):   Female 1 (清亮女聲)
-        // Seat 1 (電腦右): Male 1   (沉穩男聲)
-        // Seat 2 (電腦上): Female 2 (溫柔女聲)
-        // Seat 3 (電腦左): Male 2   (低沉男聲)
+        // --- Audio & 4-Player Neural Voice Engine (2 Male, 2 Female) ---
+        // Seat 0 (玩家):   Female 1 (zh-TW-HsiaoChenNeural · 清亮台灣女聲)
+        // Seat 1 (電腦右): Male 1   (zh-TW-YunJheNeural    · 沉穩台灣男聲)
+        // Seat 2 (電腦上): Female 2 (zh-TW-HsiaoYuNeural   · 溫柔台灣女聲)
+        // Seat 3 (電腦左): Male 2   (zh-CN-YunjianNeural   · 低沉渾厚男聲)
 
         const PLAYER_VOICE_PROFILES = [
-            { gender: 'female', pitch: 1.26, rate: 1.04, slot: 0 },
-            { gender: 'male',   pitch: 0.76, rate: 1.00, slot: 0 },
-            { gender: 'female', pitch: 1.08, rate: 0.96, slot: 1 },
-            { gender: 'male',   pitch: 0.64, rate: 1.05, slot: 1 }
+            { gender: 'female', pitch: 1.12, rate: 1.04, slot: 0 },
+            { gender: 'male',   pitch: 0.85, rate: 1.00, slot: 0 },
+            { gender: 'female', pitch: 1.00, rate: 0.98, slot: 1 },
+            { gender: 'male',   pitch: 0.72, rate: 1.02, slot: 1 }
         ];
+
+        const VOICE_SPRITE_MANIFEST = {"0":{"file":"assets/voices/seat0_f1.mp3","label":"清亮女聲","gender":"female","clips":{"c1":[0.0,0.471],"c2":[0.561,0.471],"c3":[1.122,0.474],"c4":[1.686,0.541],"c5":[2.316,0.425],"c6":[2.831,0.44],"c7":[3.361,0.506],"c8":[3.958,0.414],"c9":[4.461,0.466],"d1":[5.017,0.423],"d2":[5.531,0.434],"d3":[6.054,0.49],"d4":[6.634,0.505],"d5":[7.229,0.453],"d6":[7.773,0.425],"d7":[8.288,0.465],"d8":[8.844,0.425],"d9":[9.358,0.464],"b1":[9.912,0.446],"b2":[10.448,0.458],"b3":[10.996,0.509],"b4":[11.595,0.534],"b5":[12.219,0.451],"b6":[12.76,0.472],"b7":[13.323,0.507],"b8":[13.92,0.437],"b9":[14.447,0.461],"w1":[14.998,0.384],"w2":[15.472,0.413],"w3":[15.975,0.468],"w4":[16.533,0.404],"h5":[17.027,0.391],"h6":[17.508,0.434],"h7":[18.033,0.433],"CHI":[18.556,0.32],"PON":[18.966,0.232],"KONG":[19.288,0.225],"HU":[19.602,0.332],"ZIMO":[20.024,0.417],"FLOWER":[20.531,0.424]}},"1":{"file":"assets/voices/seat1_m1.mp3","label":"沉穩男聲","gender":"male","clips":{"c1":[0.0,0.49],"c2":[0.58,0.472],"c3":[1.141,0.526],"c4":[1.758,0.494],"c5":[2.341,0.445],"c6":[2.877,0.47],"c7":[3.437,0.518],"c8":[4.045,0.465],"c9":[4.601,0.476],"d1":[5.166,0.391],"d2":[5.648,0.449],"d3":[6.186,0.503],"d4":[6.78,0.448],"d5":[7.317,0.443],"d6":[7.85,0.432],"d7":[8.372,0.474],"d8":[8.936,0.445],"d9":[9.47,0.462],"b1":[10.022,0.46],"b2":[10.572,0.488],"b3":[11.151,0.581],"b4":[11.822,0.502],"b5":[12.414,0.451],"b6":[12.955,0.459],"b7":[13.504,0.529],"b8":[14.123,0.465],"b9":[14.678,0.477],"w1":[15.245,0.491],"w2":[15.826,0.503],"w3":[16.419,0.529],"w4":[17.039,0.431],"h5":[17.559,0.467],"h6":[18.116,0.493],"h7":[18.699,0.436],"CHI":[19.225,0.308],"PON":[19.623,0.286],"KONG":[19.999,0.266],"HU":[20.355,0.357],"ZIMO":[20.803,0.344],"FLOWER":[21.236,0.456]}},"2":{"file":"assets/voices/seat2_f2.mp3","label":"溫柔女聲","gender":"female","clips":{"c1":[0.0,0.5],"c2":[0.59,0.509],"c3":[1.189,0.595],"c4":[1.874,0.607],"c5":[2.571,0.535],"c6":[3.196,0.546],"c7":[3.833,0.61],"c8":[4.532,0.536],"c9":[5.158,0.576],"d1":[5.823,0.415],"d2":[6.328,0.478],"d3":[6.896,0.521],"d4":[7.507,0.566],"d5":[8.163,0.453],"d6":[8.706,0.504],"d7":[9.3,0.528],"d8":[9.918,0.453],"d9":[10.461,0.486],"b1":[11.037,0.504],"b2":[11.631,0.575],"b3":[12.296,0.636],"b4":[13.022,0.645],"b5":[13.757,0.586],"b6":[14.432,0.618],"b7":[15.14,0.61],"b8":[15.84,0.583],"b9":[16.513,0.616],"w1":[17.219,0.516],"w2":[17.825,0.544],"w3":[18.459,0.623],"w4":[19.171,0.551],"h5":[19.813,0.546],"h6":[20.449,0.584],"h7":[21.123,0.452],"CHI":[21.666,0.29],"PON":[22.046,0.248],"KONG":[22.384,0.247],"HU":[22.721,0.409],"ZIMO":[23.22,0.58],"FLOWER":[23.89,0.533]}},"3":{"file":"assets/voices/seat3_m2.mp3","label":"低沉男聲","gender":"male","clips":{"c1":[0.0,0.332],"c2":[0.422,0.337],"c3":[0.849,0.43],"c4":[1.369,0.42],"c5":[1.879,0.361],"c6":[2.33,0.377],"c7":[2.797,0.416],"c8":[3.303,0.353],"c9":[3.746,0.407],"d1":[4.242,0.438],"d2":[4.77,0.412],"d3":[5.272,0.5],"d4":[5.862,0.488],"d5":[6.44,0.477],"d6":[7.007,0.459],"d7":[7.556,0.453],"d8":[8.099,0.449],"d9":[8.638,0.456],"b1":[9.184,0.384],"b2":[9.658,0.394],"b3":[10.142,0.529],"b4":[10.761,0.52],"b5":[11.371,0.423],"b6":[11.884,0.44],"b7":[12.414,0.449],"b8":[12.952,0.383],"b9":[13.425,0.429],"w1":[13.944,0.45],"w2":[14.484,0.459],"w3":[15.033,0.503],"w4":[15.626,0.446],"h5":[16.161,0.443],"h6":[16.695,0.364],"h7":[17.149,0.37],"CHI":[17.609,0.226],"PON":[17.925,0.224],"KONG":[18.239,0.216],"HU":[18.545,0.352],"ZIMO":[18.986,0.438],"FLOWER":[19.515,0.472]}}};
 
         const SoundEngine = (() => {
             let ctx = null;
@@ -1257,6 +1297,14 @@
             let cachedMaleVoices = [];
             let cachedFemaleVoices = [];
             let cachedAllZhVoices = [];
+
+            // Preloaded Neural Voice Sprite state (seats 0..3)
+            const rawSpriteData = {};     // seat -> ArrayBuffer
+            const decodedSprites = {};    // seat -> AudioBuffer
+            const decodingPromises = {};  // seat -> Promise<AudioBuffer|null>
+            let spriteFetchStarted = false;
+            let spriteFetchFailed = false;
+            let activeVoiceSource = null;
 
             const getCtx = () => {
                 if (typeof window === 'undefined') return null;
@@ -1284,6 +1332,56 @@
                 return cachedNoiseBuf;
             };
 
+            const fetchSpriteFile = (seat) => {
+                const entry = VOICE_SPRITE_MANIFEST[String(seat)];
+                if (!entry || typeof fetch !== 'function') return Promise.resolve(null);
+                if (rawSpriteData[seat]) return Promise.resolve(rawSpriteData[seat]);
+                return fetch(entry.file)
+                    .then(res => {
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        return res.arrayBuffer();
+                    })
+                    .then(buf => {
+                        rawSpriteData[seat] = buf;
+                        return buf;
+                    })
+                    .catch(() => {
+                        spriteFetchFailed = true;
+                        return null;
+                    });
+            };
+
+            const ensureDecodedSprite = (seat) => {
+                if (decodedSprites[seat]) return Promise.resolve(decodedSprites[seat]);
+                if (decodingPromises[seat]) return decodingPromises[seat];
+                const c = getCtx();
+                if (!c) return Promise.resolve(null);
+
+                decodingPromises[seat] = fetchSpriteFile(seat)
+                    .then(buf => {
+                        if (!buf) return null;
+                        // slice(0) so decodeAudioData never detaches cached ArrayBuffer
+                        return c.decodeAudioData(buf.slice(0));
+                    })
+                    .then(audioBuf => {
+                        if (audioBuf) decodedSprites[seat] = audioBuf;
+                        return audioBuf;
+                    })
+                    .catch(() => null)
+                    .finally(() => {
+                        delete decodingPromises[seat];
+                    });
+                return decodingPromises[seat];
+            };
+
+            const preloadVoiceSprites = () => {
+                if (spriteFetchStarted || typeof window === 'undefined' || typeof fetch !== 'function') return;
+                spriteFetchStarted = true;
+                [0, 1, 2, 3].forEach(seat => {
+                    fetchSpriteFile(seat);
+                });
+            };
+
             const loadVoices = () => {
                 if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
                 const voices = window.speechSynthesis.getVoices() || [];
@@ -1291,7 +1389,6 @@
                 const zhVoices = voices.filter(v =>
                     /^zh/i.test(v.lang) || /chinese|mandarin|國語|中文|臺灣|台灣/i.test(v.name)
                 );
-                // Prefer zh-TW first
                 zhVoices.sort((a, b) => {
                     const aTw = /tw|hant/i.test(a.lang) ? 0 : 1;
                     const bTw = /tw|hant/i.test(b.lang) ? 0 : 1;
@@ -1306,30 +1403,47 @@
                 cachedFemaleVoices = zhVoices.filter(v => femaleRegex.test(v.name) && !maleRegex.test(v.name));
             };
 
-            if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                loadVoices();
-                window.speechSynthesis.onvoiceschanged = loadVoices;
+            if (typeof window !== 'undefined') {
+                preloadVoiceSprites();
+                if ('speechSynthesis' in window) {
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
             }
 
             const unlock = () => {
-                getCtx();
+                const c = getCtx();
+                if (c) {
+                    [0, 1, 2, 3].forEach(seat => { ensureDecodedSprite(seat); });
+                }
                 if (!voicesLoaded) loadVoices();
+            };
+
+            const stopActiveVoice = () => {
+                if (activeVoiceSource) {
+                    try { activeVoiceSource.stop(); } catch (e) {}
+                    try { activeVoiceSource.disconnect(); } catch (e) {}
+                    activeVoiceSource = null;
+                }
             };
 
             const setEnabled = (flag) => {
                 enabled = !!flag;
-                if (!enabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                    window.speechSynthesis.cancel();
+                if (!enabled) {
+                    stopActiveVoice();
+                    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                        window.speechSynthesis.cancel();
+                    }
                 }
             };
 
             // Realistic Mahjong tile hitting felt-covered wooden table ("啪！")
-            const playTileClack = (intensity = 1.0) => {
+            const playTileClack = (intensity = 1.0, timeOffset = 0) => {
                 if (!enabled) return;
                 const c = getCtx();
                 if (!c) return;
 
-                const now = c.currentTime;
+                const now = c.currentTime + timeOffset;
                 const jitter = 0.94 + Math.random() * 0.12;
 
                 // 1. Crisp hard tile click (cached bandpass noise burst)
@@ -1379,6 +1493,37 @@
                 loGain.connect(c.destination);
                 oscLo.start(now);
                 oscLo.stop(now + 0.055);
+            };
+
+            // Rapid crisp 4-tile dealing clack cascade (每家一次拿4張牌的清脆摸牌聲)
+            const playDealBatch = (count = 4) => {
+                if (!enabled) return;
+                const hits = Math.min(4, Math.max(1, count));
+                for (let i = 0; i < hits; i++) {
+                    playTileClack(0.42 + i * 0.05, i * 0.026);
+                }
+            };
+
+            // Bright floral chime + soft tap when exposing flowers (補花提示音)
+            const playFlowerReveal = () => {
+                if (!enabled) return;
+                playTileClack(0.65);
+                const c = getCtx();
+                if (!c) return;
+                const notes = [659.25, 880];
+                notes.forEach((freq, i) => {
+                    const start = c.currentTime + i * 0.055;
+                    const osc = c.createOscillator();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, start);
+                    const g = c.createGain();
+                    g.gain.setValueAtTime(0.11, start);
+                    g.gain.exponentialRampToValueAtTime(0.001, start + 0.2);
+                    osc.connect(g);
+                    g.connect(c.destination);
+                    osc.start(start);
+                    osc.stop(start + 0.22);
+                });
             };
 
             // Subtle crisp tap when selecting a tile on mobile
@@ -1456,24 +1601,10 @@
                 });
             };
 
-            // Spoken call for 吃 / 碰 / 槓 / 胡 using 2 Male + 2 Female profiles
-            const speakAction = (playerIdx, actionType, isSelfDraw = false) => {
-                if (!enabled) return;
-                playTileClack(actionType === 'HU' ? 1.35 : 1.15);
-                if (actionType === 'HU') playWinChime();
-
-                if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+            // Fallback browser SpeechSynthesis (used only when audio sprites are unavailable)
+            const speakFallback = (playerIdx, phrase) => {
+                if (!enabled || !phrase || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
                 if (cachedAllZhVoices.length === 0) loadVoices();
-
-                const textMap = {
-                    CHI: '吃！',
-                    PON: '碰！',
-                    KONG: '槓！',
-                    HU: isSelfDraw ? '自摸！胡了！' : '胡！'
-                };
-                const phrase = textMap[actionType];
-                if (!phrase) return;
-
                 const profile = PLAYER_VOICE_PROFILES[playerIdx % 4] || PLAYER_VOICE_PROFILES[0];
                 const utter = new SpeechSynthesisUtterance(phrase);
                 utter.lang = 'zh-TW';
@@ -1481,34 +1612,126 @@
                 utter.rate = profile.rate;
                 utter.volume = 1.0;
 
-                // Pick matching gender Chinese voice when available
                 const pool = profile.gender === 'male' ? cachedMaleVoices : cachedFemaleVoices;
                 if (pool.length > 0) {
                     utter.voice = pool[profile.slot % pool.length];
-                    // When using a genuine male voice, moderate pitch slightly so it sounds natural yet distinct
                     if (profile.gender === 'male') {
-                        utter.pitch = profile.slot === 0 ? 0.96 : 0.84;
+                        utter.pitch = profile.slot === 0 ? 0.94 : 0.80;
                     } else {
-                        utter.pitch = profile.slot === 0 ? 1.14 : 1.00;
+                        utter.pitch = profile.slot === 0 ? 1.12 : 1.00;
                     }
                 } else if (cachedAllZhVoices.length > 0) {
                     utter.voice = cachedAllZhVoices[playerIdx % cachedAllZhVoices.length];
                 }
-
                 try {
                     window.speechSynthesis.cancel();
                     window.speechSynthesis.speak(utter);
-                } catch (e) {
-                    // Ignore speech synthesis errors on restricted platforms
+                } catch (e) {}
+            };
+
+            // Play a pre-generated neural voice clip from the player's MP3 audio sprite
+            const playVoiceClip = (playerIdx, clipKey, fallbackText, volume = 1.0) => {
+                if (!enabled) return;
+                const seat = ((playerIdx % 4) + 4) % 4;
+                const seatEntry = VOICE_SPRITE_MANIFEST[String(seat)];
+                const timing = seatEntry && seatEntry.clips ? seatEntry.clips[clipKey] : null;
+                if (!timing) {
+                    speakFallback(seat, fallbackText);
+                    return;
                 }
+
+                const playFromBuffer = (audioBuf) => {
+                    if (!enabled || !audioBuf) {
+                        if (spriteFetchFailed) speakFallback(seat, fallbackText);
+                        return;
+                    }
+                    const c = getCtx();
+                    if (!c) return;
+
+                    stopActiveVoice();
+                    const [startSec, durSec] = timing;
+                    const safeOffset = Math.max(0, startSec - 0.006);
+                    const safeDur = Math.min(durSec + 0.045, Math.max(0.05, audioBuf.duration - safeOffset));
+
+                    const src = c.createBufferSource();
+                    src.buffer = audioBuf;
+
+                    const gain = c.createGain();
+                    const now = c.currentTime;
+                    gain.gain.setValueAtTime(volume, now);
+                    // Smooth 15ms tail fade to prevent click at clip end
+                    if (safeDur > 0.03) {
+                        gain.gain.setValueAtTime(volume, now + safeDur - 0.015);
+                        gain.gain.linearRampToValueAtTime(0.001, now + safeDur);
+                    }
+
+                    src.connect(gain);
+                    gain.connect(c.destination);
+                    activeVoiceSource = src;
+                    src.onended = () => {
+                        if (activeVoiceSource === src) activeVoiceSource = null;
+                    };
+                    try {
+                        src.start(now, safeOffset, safeDur);
+                    } catch (e) {
+                        if (activeVoiceSource === src) activeVoiceSource = null;
+                    }
+                };
+
+                if (decodedSprites[seat]) {
+                    playFromBuffer(decodedSprites[seat]);
+                } else {
+                    ensureDecodedSprite(seat).then(buf => {
+                        if (buf) playFromBuffer(buf);
+                        else speakFallback(seat, fallbackText);
+                    });
+                }
+            };
+
+            // Spoken tile announcement on discard (e.g., "二條", "九筒", "紅中")
+            const speakTile = (playerIdx, tileKey) => {
+                if (!enabled || !tileKey) return;
+                const label = TILE_LABELS[tileKey];
+                if (!label) return;
+                playVoiceClip(playerIdx, tileKey, label, 0.96);
+            };
+
+            // Spoken "補花！" announcement with floral sound
+            const speakFlower = (playerIdx) => {
+                if (!enabled) return;
+                playFlowerReveal();
+                playVoiceClip(playerIdx, 'FLOWER', '補花！', 1.0);
+            };
+
+            // Spoken call for 吃 / 碰 / 槓 / 胡 / 自摸 using 2 Male + 2 Female neural voices
+            const speakAction = (playerIdx, actionType, isSelfDraw = false) => {
+                if (!enabled) return;
+                playTileClack(actionType === 'HU' ? 1.35 : 1.15);
+                if (actionType === 'HU') playWinChime();
+
+                const clipKey = actionType === 'HU' ? (isSelfDraw ? 'ZIMO' : 'HU') : actionType;
+                const textMap = {
+                    CHI: '吃！',
+                    PON: '碰！',
+                    KONG: '槓！',
+                    HU: '胡了！',
+                    ZIMO: '自摸！'
+                };
+                const phrase = textMap[clipKey];
+                if (!phrase) return;
+                playVoiceClip(playerIdx, clipKey, phrase, 1.05);
             };
 
             return {
                 unlock,
                 setEnabled,
                 playTileClack,
+                playDealBatch,
+                playFlowerReveal,
                 playTileSelect,
                 playDiceRoll,
+                speakTile,
+                speakFlower,
                 speakAction
             };
         })();
@@ -3033,11 +3256,11 @@
             );
         });
 
-        const LandscapePlayerHand = memo(({ player, position, isTurn, onDiscard, lastDrawnUid }) => {
+        const LandscapePlayerHand = memo(({ player, position, isTurn, canDiscard, onDiscard, lastDrawnUid, recentDealUids, recentFlowerUids, highlightFlowers }) => {
             const isHuman = position === 0;
             const isTop = position === 2;
             const isSide = position === 1 || position === 3;
-            const tileClickHandler = isHuman && isTurn ? onDiscard : undefined;
+            const tileClickHandler = isHuman && canDiscard ? onDiscard : undefined;
 
             const openTileCount = player.openSets.reduce((acc, s) => acc + s.length, 0);
             const hasExposed = player.flowers.length > 0 || player.openSets.length > 0;
@@ -3056,6 +3279,11 @@
 
             const handTileSize = isHuman ? 'human' : (isSide ? 'side' : 'top');
             const exposedTileSize = isHuman ? 'humanSmall' : (isSide ? 'sideSmall' : 'topSmall');
+            const dealAnimCls =
+                position === 0 ? 'deal-in-bottom' :
+                position === 2 ? 'deal-in-top' :
+                position === 1 ? 'deal-in-right' :
+                'deal-in-left';
 
             let containerClass = "flex";
             if (position === 0) containerClass = "flex flex-row items-end justify-center w-full";
@@ -3087,9 +3315,18 @@
                             <div className={`flex ${isSide ? 'flex-col gap-[0.6vh]' : (isHuman ? 'flex-row gap-[0.6vw] mr-[1.0vw]' : 'flex-row gap-[0.4vw] ml-[0.7vw]')} ${exposedAlignment}`}>
                                 {player.flowers.length > 0 && (
                                     <div className={`flex ${isSide ? 'flex-col gap-[0.15vh]' : 'flex-row gap-[0.12vw]'} bg-amber-500/15 border border-amber-300/25 p-[0.3vh] rounded-md`}>
-                                        {player.flowers.map((t, i) => (
-                                            <Tile key={t.uid ?? i} tile={t} size={exposedTileSize} isHorizontal={isSide} />
-                                        ))}
+                                        {player.flowers.map((t, i) => {
+                                            const flowerIdx = recentFlowerUids ? recentFlowerUids.indexOf(t.uid) : -1;
+                                            return (
+                                                <div
+                                                    key={t.uid ?? i}
+                                                    className={flowerIdx !== -1 ? 'tile-flower-bloom rounded' : ''}
+                                                    style={flowerIdx !== -1 ? { animationDelay: `${flowerIdx * 65}ms` } : undefined}
+                                                >
+                                                    <Tile tile={t} size={exposedTileSize} isHorizontal={isSide} />
+                                                </div>
+                                            );
+                                        })}
                                     </div>
                                 )}
                                 {player.openSets.map((set, si) => (
@@ -3106,8 +3343,14 @@
                         <div className={`flex ${isSide ? 'flex-col' : 'flex-row items-end'}`}>
                             {player.tiles.map((t, i) => {
                                 const isNewTile = isHuman && isTurn && lastDrawnUid !== null && t.uid === lastDrawnUid && i === player.tiles.length - 1;
+                                const dealIdx = recentDealUids ? recentDealUids.indexOf(t.uid) : -1;
+                                const isHighlightedFlower = isHuman && highlightFlowers && isFlowerTile(t);
                                 return (
-                                    <div key={t.uid} className={isNewTile && i > 0 ? 'ml-[0.8vw]' : ''}>
+                                    <div
+                                        key={t.uid}
+                                        className={`${isNewTile && i > 0 ? 'ml-[0.8vw]' : ''} ${dealIdx !== -1 ? dealAnimCls : ''} ${isHighlightedFlower ? 'tile-flower-highlight transition-transform' : ''}`}
+                                        style={dealIdx !== -1 ? { animationDelay: `${dealIdx * 28}ms` } : undefined}
+                                    >
                                         <Tile
                                             tile={t}
                                             size={handTileSize}
@@ -3287,6 +3530,84 @@
                     >
                         略過
                     </button>
+                </div>
+            );
+        });
+
+        const DealFlowerBanner = memo(({ state, onSkip }) => {
+            if (state.state !== 'DEALING' && state.state !== 'REPLACING_FLOWERS') return null;
+            const isDealing = state.state === 'DEALING';
+            const step = Math.min(16, state.dealStep || 0);
+            const roundNum = Math.min(4, Math.floor(Math.max(0, step - 1) / 4) + 1);
+            const flowerEv = !isDealing ? state.lastFlowerEvent : null;
+
+            return (
+                <div className="absolute inset-0 z-40 pointer-events-none flex items-center justify-center p-3">
+                    <div className="pointer-events-auto bg-[#0f2e1f]/92 border-2 border-amber-400/75 rounded-2xl px-4 py-3 shadow-[0_14px_38px_rgba(0,0,0,0.65)] text-center max-w-[340px] w-full animate-pop">
+                        {isDealing ? (
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-black text-amber-300 tracking-wide">
+                                        🀄 開局發牌 · 第 {roundNum} / 4 輪
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={onSkip}
+                                        className="px-2 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-bold text-white/90 transition-transform active:scale-95"
+                                    >
+                                        跳過
+                                    </button>
+                                </div>
+                                <div className="text-sm font-bold text-white">
+                                    {state.message}
+                                </div>
+                                <div className="grid grid-cols-4 gap-1.5 pt-0.5">
+                                    {[0, 1, 2, 3].map(r => {
+                                        const filled = Math.max(0, Math.min(4, step - r * 4));
+                                        return (
+                                            <div key={r} className="h-1.5 rounded-full bg-white/15 overflow-hidden">
+                                                <div
+                                                    className="h-full bg-amber-400 transition-all duration-150"
+                                                    style={{ width: `${(filled / 4) * 100}%` }}
+                                                />
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="space-y-2">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="text-xs font-black text-amber-300 tracking-wide">
+                                        🌸 起手補花 · 尾端補牌
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={onSkip}
+                                        className="px-2 py-0.5 rounded-lg bg-white/15 hover:bg-white/25 text-[11px] font-bold text-white/90 transition-transform active:scale-95"
+                                    >
+                                        跳過
+                                    </button>
+                                </div>
+                                <div className="text-sm font-bold text-white">
+                                    {state.message}
+                                </div>
+                                {flowerEv && flowerEv.flowers && flowerEv.flowers.length > 0 && (
+                                    <div key={flowerEv.seq} className="flex items-center justify-center gap-1.5 pt-1">
+                                        {flowerEv.flowers.map((f, idx) => (
+                                            <div
+                                                key={f.uid ?? idx}
+                                                className="w-[34px] h-[47px] tile-flower-bloom rounded"
+                                                style={{ animationDelay: `${idx * 70}ms` }}
+                                            >
+                                                <TileArt tileKey={f.key} />
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
                 </div>
             );
         });
@@ -3527,9 +3848,12 @@
             );
         });
 
-        const PortraitHandTile = memo(({ tile, isNewTile, isSelected, canDiscard, addGap, onTileTap }) => {
+        const PortraitHandTile = memo(({ tile, isNewTile, isSelected, canDiscard, addGap, dealIdx = -1, highlightFlower = false, onTileTap }) => {
             return (
-                <div className={addGap ? 'ml-1.5' : ''}>
+                <div
+                    className={`${addGap ? 'ml-1.5' : ''} ${dealIdx !== -1 ? 'deal-in-bottom' : ''} ${highlightFlower ? 'tile-flower-highlight transition-transform' : ''}`}
+                    style={dealIdx !== -1 ? { animationDelay: `${dealIdx * 28}ms` } : undefined}
+                >
                     <button
                         type="button"
                         onClick={canDiscard ? () => onTileTap(tile) : undefined}
@@ -3559,7 +3883,10 @@
             onConfirmDiscard,
             seatWind,
             isBanker,
-            money
+            money,
+            recentDealUids,
+            recentFlowerUids,
+            highlightFlowers
         }) => {
             const tiles = player.tiles || [];
             const selectedTile = selectedUid !== null ? (tiles.find(t => t.uid === selectedUid) || null) : null;
@@ -3599,11 +3926,18 @@
                                 <div className="flex items-center gap-1 shrink-0">
                                     {player.flowers.length > 0 && (
                                         <div className="flex items-center gap-[1px] bg-black/25 px-1 py-0.5 rounded">
-                                            {player.flowers.map((t, i) => (
-                                                <div key={t.uid ?? i} className="w-[18px] h-[25px] shrink-0">
-                                                    <PortraitTileImg tileKey={t.key} />
-                                                </div>
-                                            ))}
+                                            {player.flowers.map((t, i) => {
+                                                const fIdx = recentFlowerUids ? recentFlowerUids.indexOf(t.uid) : -1;
+                                                return (
+                                                    <div
+                                                        key={t.uid ?? i}
+                                                        className={`w-[18px] h-[25px] shrink-0 ${fIdx !== -1 ? 'tile-flower-bloom rounded' : ''}`}
+                                                        style={fIdx !== -1 ? { animationDelay: `${fIdx * 65}ms` } : undefined}
+                                                    >
+                                                        <PortraitTileImg tileKey={t.key} />
+                                                    </div>
+                                                );
+                                            })}
                                         </div>
                                     )}
                                     {player.openSets.map((set, si) => (
@@ -3645,6 +3979,8 @@
                                     const isNewTile = hasNewlyDrawn && t.uid === lastDrawnUid;
                                     const isSelected = selectedUid === t.uid;
                                     const addGap = isNewTile && idx > 0;
+                                    const dealIdx = recentDealUids ? recentDealUids.indexOf(t.uid) : -1;
+                                    const highlightFlower = !!(highlightFlowers && isFlowerTile(t));
                                     return (
                                         <PortraitHandTile
                                             key={t.uid}
@@ -3653,6 +3989,8 @@
                                             isSelected={isSelected}
                                             canDiscard={canDiscard}
                                             addGap={addGap}
+                                            dealIdx={dealIdx}
+                                            highlightFlower={highlightFlower}
                                             onTileTap={onTileTap}
                                         />
                                     );
@@ -3788,11 +4126,15 @@
             wall: null,
             discards: [],
             turn: 0,
-            state: 'START', // START, ROLLING_DICE, DICE_RESULT, DRAW, DISCARD, ACTION, GAME_OVER
+            state: 'START', // START, ROLLING_DICE, DICE_RESULT, DEALING, REPLACING_FLOWERS, DRAW, DISCARD, ACTION, GAME_OVER
             dice: [1, 1, 1],
             lastDiscard: null,
             lastDiscardPlayer: -1,
             lastDrawnUid: null,
+            dealStep: 0,
+            flowerCheckOffset: 0,
+            recentDealBatch: null,
+            lastFlowerEvent: null,
             message: "準備開局",
             validActions: [],
             humanSkipped: false,
@@ -3861,6 +4203,10 @@
                 lastDiscard: null,
                 lastDiscardPlayer: -1,
                 lastDrawnUid: null,
+                dealStep: 0,
+                flowerCheckOffset: 0,
+                recentDealBatch: null,
+                lastFlowerEvent: null,
                 message: "莊家擲骰開門中...",
                 validActions: [],
                 humanSkipped: false,
@@ -3893,24 +4239,184 @@
                     };
                 }
 
-                case 'DEAL_FROM_WALL': {
+                case 'START_DEALING': {
                     if (!state.wall) return state;
-                    const wall = cloneWall(state.wall);
-                    const players = createEmptyPlayers();
+                    return {
+                        ...state,
+                        players: createEmptyPlayers(),
+                        turn: state.banker,
+                        state: 'DEALING',
+                        dealStep: 0,
+                        flowerCheckOffset: 0,
+                        recentDealBatch: null,
+                        lastFlowerEvent: null,
+                        message: `從 ${PLAYER_NAMES[state.wall.openWallIdx]}牌山開始發牌（每家每次 4 張）`
+                    };
+                }
 
-                    // Deal 16 tiles each from head of the opened wall (starting from banker)
-                    for (let r = 0; r < 16; r++) {
-                        for (let offset = 0; offset < 4; offset++) {
-                            const pIdx = (state.banker + offset) % 4;
-                            const tile = drawFromWallHead(wall);
-                            if (tile) players[pIdx].tiles.push(tile);
+                case 'DEAL_NEXT_BATCH': {
+                    if (state.state !== 'DEALING' || !state.wall) return state;
+                    const step = state.dealStep || 0;
+
+                    // Step 16: all 4 players have 16 tiles -> sort hands and enter REPLACING_FLOWERS
+                    if (step >= 16) {
+                        const players = clonePlayers(state.players);
+                        players.forEach(pl => {
+                            pl.actionStatus = '';
+                            pl.tiles.sort((a, b) => a.key.localeCompare(b.key));
+                        });
+                        const anyHasFlower = players.some(pl => pl.tiles.some(isFlowerTile));
+                        if (!anyHasFlower) {
+                            return {
+                                ...state,
+                                players,
+                                turn: state.banker,
+                                state: 'DRAW',
+                                recentDealBatch: null,
+                                message: `${PLAYER_NAMES[state.banker]}（莊家）開局摸牌`
+                            };
                         }
+                        return {
+                            ...state,
+                            players,
+                            turn: state.banker,
+                            state: 'REPLACING_FLOWERS',
+                            flowerCheckOffset: 0,
+                            recentDealBatch: null,
+                            message: "理牌完成 · 檢查各家起手補花..."
+                        };
                     }
 
-                    // Initial flower replacement (起手補花): draw replacements from TAIL end of wall
+                    const wall = cloneWall(state.wall);
+                    const players = clonePlayers(state.players);
+                    players.forEach(pl => { pl.actionStatus = ''; });
+
+                    const roundNum = Math.floor(step / 4) + 1;
+                    const offset = step % 4;
+                    const pIdx = (state.banker + offset) % 4;
+                    const p = players[pIdx];
+
+                    const batch = [];
+                    for (let k = 0; k < 4; k++) {
+                        const tile = drawFromWallHead(wall, p.name, '開局發牌');
+                        if (tile) {
+                            p.tiles.push(tile);
+                            batch.push(tile);
+                        }
+                    }
+                    p.actionStatus = `+${batch.length}`;
+
+                    return {
+                        ...state,
+                        wall,
+                        players,
+                        turn: pIdx,
+                        dealStep: step + 1,
+                        recentDealBatch: {
+                            seq: (state.recentDealBatch?.seq || 0) + 1,
+                            playerIdx: pIdx,
+                            uids: batch.map(t => t.uid)
+                        },
+                        message: `${p.name} 拿 ${batch.length} 張（${p.tiles.length} / 16 張）`
+                    };
+                }
+
+                case 'FLOWER_STEP': {
+                    if (state.state !== 'REPLACING_FLOWERS' || !state.wall) return state;
+                    const wall = cloneWall(state.wall);
+                    const players = clonePlayers(state.players);
+                    players.forEach(pl => { pl.actionStatus = ''; });
+
+                    let offset = state.flowerCheckOffset || 0;
+                    while (offset < 4) {
+                        const pIdx = (state.banker + offset) % 4;
+                        const p = players[pIdx];
+                        const foundFlowers = p.tiles.filter(isFlowerTile);
+
+                        if (foundFlowers.length > 0) {
+                            p.tiles = p.tiles.filter(t => !isFlowerTile(t));
+                            const replacements = [];
+                            foundFlowers.forEach(fl => {
+                                p.flowers.push(fl);
+                                const rep = drawFromWallTail(wall, p.name, '尾端補花');
+                                if (rep) {
+                                    p.tiles.push(rep);
+                                    replacements.push(rep);
+                                }
+                            });
+                            p.actionStatus = foundFlowers.length > 1 ? `補花×${foundFlowers.length}` : '補花';
+
+                            const stillHasFlower = p.tiles.some(isFlowerTile);
+                            if (!stillHasFlower) {
+                                p.tiles.sort((a, b) => a.key.localeCompare(b.key));
+                            }
+                            const flowerNames = foundFlowers.map(f => getTileLabel(f.key)).join('、');
+
+                            return {
+                                ...state,
+                                wall,
+                                players,
+                                turn: pIdx,
+                                flowerCheckOffset: stillHasFlower ? offset : offset + 1,
+                                recentDealBatch: {
+                                    seq: (state.recentDealBatch?.seq || 0) + 1,
+                                    playerIdx: pIdx,
+                                    uids: replacements.map(t => t.uid)
+                                },
+                                lastFlowerEvent: {
+                                    seq: (state.lastFlowerEvent?.seq || 0) + 1,
+                                    playerIdx: pIdx,
+                                    flowers: foundFlowers,
+                                    count: foundFlowers.length
+                                },
+                                message: `${p.name} 補花【${flowerNames}】（尾端補 ${replacements.length} 張）`
+                            };
+                        }
+                        offset++;
+                    }
+
+                    // All 4 players finished flower replacement -> start Banker's opening draw
+                    players.forEach(pl => {
+                        pl.actionStatus = '';
+                        pl.tiles.sort((a, b) => a.key.localeCompare(b.key));
+                    });
+                    return {
+                        ...state,
+                        wall,
+                        players,
+                        turn: state.banker,
+                        state: 'DRAW',
+                        recentDealBatch: null,
+                        message: `${PLAYER_NAMES[state.banker]}（莊家）開局摸牌`
+                    };
+                }
+
+                case 'DEAL_FROM_WALL': {
+                    // Instant skip from DICE_RESULT / DEALING / REPLACING_FLOWERS
+                    if (!state.wall) return state;
+                    const wall = cloneWall(state.wall);
+                    const inProgress = state.state === 'DEALING' || state.state === 'REPLACING_FLOWERS';
+                    const players = inProgress ? clonePlayers(state.players) : createEmptyPlayers();
+                    let step = inProgress ? (state.dealStep || 0) : 0;
+
+                    // Finish any remaining 4-tile deal batches from wall HEAD
+                    while (step < 16) {
+                        const offset = step % 4;
+                        const pIdx = (state.banker + offset) % 4;
+                        for (let k = 0; k < 4; k++) {
+                            if (players[pIdx].tiles.length < 16) {
+                                const tile = drawFromWallHead(wall);
+                                if (tile) players[pIdx].tiles.push(tile);
+                            }
+                        }
+                        step++;
+                    }
+
+                    // Finish any remaining initial flower replacements from wall TAIL
                     for (let offset = 0; offset < 4; offset++) {
                         const pIdx = (state.banker + offset) % 4;
                         const p = players[pIdx];
+                        p.actionStatus = '';
                         let hasFlower = true;
                         while (hasFlower) {
                             const fIdx = p.tiles.findIndex(isFlowerTile);
@@ -3932,6 +4438,9 @@
                         players,
                         turn: state.banker,
                         state: 'DRAW',
+                        dealStep: 16,
+                        flowerCheckOffset: 4,
+                        recentDealBatch: null,
                         message: `${PLAYER_NAMES[state.banker]}（莊家）開局摸牌`
                     };
                 }
@@ -3949,13 +4458,13 @@
 
                     // Normal draw from wall HEAD
                     let tile = drawFromWallHead(wall, p.name, '首端抓牌');
-                    let drewFlower = false;
+                    const drawnFlowers = [];
 
                     // If flower drawn, put in flowers and draw replacement from wall TAIL (respecting 鐵八墩)
                     while (tile && isFlowerTile(tile)) {
-                        drewFlower = true;
+                        drawnFlowers.push(tile);
                         p.flowers.push(tile);
-                        p.actionStatus = '補花';
+                        p.actionStatus = drawnFlowers.length > 1 ? `補花×${drawnFlowers.length}` : '補花';
                         if (wall.remaining <= DEAD_WALL_TILES) {
                             return { ...state, wall, players, state: 'GAME_OVER', message: "流局（鐵八墩臭莊）", winInfo: null };
                         }
@@ -3966,6 +4475,7 @@
                         return { ...state, wall, players, state: 'GAME_OVER', message: "流局（鐵八墩臭莊）", winInfo: null };
                     }
 
+                    const drewFlower = drawnFlowers.length > 0;
                     p.tiles.push(tile);
 
                     let msg = state.message;
@@ -3990,6 +4500,14 @@
                         wall,
                         players,
                         lastDrawnUid: state.turn === 0 ? tile.uid : null,
+                        lastFlowerEvent: drewFlower
+                            ? {
+                                seq: (state.lastFlowerEvent?.seq || 0) + 1,
+                                playerIdx: state.turn,
+                                flowers: drawnFlowers,
+                                count: drawnFlowers.length
+                            }
+                            : state.lastFlowerEvent,
                         state: 'DISCARD',
                         message: msg
                     };
@@ -4108,7 +4626,9 @@
                             return { ...state, players, wall, discards: newDiscards, state: 'GAME_OVER', message: "流局（鐵八墩臭莊）", winInfo: null };
                         }
                         let replacement = drawFromWallTail(wall, p.name, '尾端補槓');
+                        const kongFlowers = [];
                         while (replacement && isFlowerTile(replacement)) {
+                            kongFlowers.push(replacement);
                             p.flowers.push(replacement);
                             if (wall.remaining <= DEAD_WALL_TILES) {
                                 return { ...state, players, wall, discards: newDiscards, state: 'GAME_OVER', message: "流局（鐵八墩臭莊）", winInfo: null };
@@ -4133,7 +4653,15 @@
                             message: `${p.name} 槓！（尾端補牌）`,
                             validActions: [],
                             humanSkipped: false,
-                            lastActionEvent: { seq: (state.lastActionEvent?.seq || 0) + 1, playerIdx, actionType: 'KONG', isSelfDraw: false }
+                            lastActionEvent: { seq: (state.lastActionEvent?.seq || 0) + 1, playerIdx, actionType: 'KONG', isSelfDraw: false },
+                            lastFlowerEvent: kongFlowers.length > 0
+                                ? {
+                                    seq: (state.lastFlowerEvent?.seq || 0) + 1,
+                                    playerIdx,
+                                    flowers: kongFlowers,
+                                    count: kongFlowers.length
+                                }
+                                : state.lastFlowerEvent
                         };
                     } else if (actionType === 'PON') {
                         p.actionStatus = '碰';
@@ -4211,6 +4739,8 @@
             });
             const [showStylePicker, setShowStylePicker] = useState(false);
             const lastSpokenSeqRef = useRef(0);
+            const lastDealBatchSeqRef = useRef(0);
+            const lastFlowerSeqRef = useRef(0);
             const lastDiscardUidRef = useRef(null);
             const isPortrait = useIsPortrait();
 
@@ -4225,7 +4755,7 @@
                 dispatch({ type: 'START_MATCH' });
             }, []);
 
-            // Unlock browser AudioContext & load voices ONCE on first user gesture
+            // Unlock browser AudioContext & decode preloaded neural voice sprites ONCE on first user gesture
             useEffect(() => {
                 const handleUnlock = () => SoundEngine.unlock();
                 window.addEventListener('pointerdown', handleUnlock, { passive: true, once: true });
@@ -4247,17 +4777,40 @@
                 }
             }, [state.state, state.dice]);
 
-            // Discard tile clack sound (for AI discards; human discards play synchronously on click)
+            // Rapid 4-tile dealing clack cascade during opening deal
+            useEffect(() => {
+                const batch = state.recentDealBatch;
+                if (batch && batch.seq !== lastDealBatchSeqRef.current) {
+                    lastDealBatchSeqRef.current = batch.seq;
+                    if (state.state === 'DEALING') {
+                        SoundEngine.playDealBatch(batch.uids.length);
+                    }
+                }
+            }, [state.recentDealBatch, state.state]);
+
+            // Flower replacement voice ("補花！") & floral chime
+            useEffect(() => {
+                const ev = state.lastFlowerEvent;
+                if (ev && ev.seq !== lastFlowerSeqRef.current) {
+                    lastFlowerSeqRef.current = ev.seq;
+                    SoundEngine.speakFlower(ev.playerIdx);
+                }
+            }, [state.lastFlowerEvent]);
+
+            // Discard tile clack + 4-voice spoken tile name (for AI discards; human discards play synchronously on click)
             useEffect(() => {
                 if (state.lastDiscard && state.lastDiscard.uid !== lastDiscardUidRef.current) {
                     lastDiscardUidRef.current = state.lastDiscard.uid;
                     SoundEngine.playTileClack(1.0);
+                    if (state.lastDiscardPlayer >= 0) {
+                        SoundEngine.speakTile(state.lastDiscardPlayer, state.lastDiscard.key);
+                    }
                 } else if (!state.lastDiscard) {
                     lastDiscardUidRef.current = null;
                 }
-            }, [state.lastDiscard]);
+            }, [state.lastDiscard, state.lastDiscardPlayer]);
 
-            // 4-player (2M/2F) voice calls for 吃 / 碰 / 槓 / 胡
+            // 4-player (2M/2F) voice calls for 吃 / 碰 / 槓 / 胡 / 自摸
             useEffect(() => {
                 const ev = state.lastActionEvent;
                 if (ev && ev.seq !== lastSpokenSeqRef.current) {
@@ -4286,8 +4839,24 @@
 
                 if (state.state === 'DICE_RESULT') {
                     timer = setTimeout(() => {
-                        dispatch({ type: 'DEAL_FROM_WALL' });
-                    }, 1150);
+                        dispatch({ type: 'START_DEALING' });
+                    }, 1100);
+                    return () => clearTimeout(timer);
+                }
+
+                if (state.state === 'DEALING') {
+                    const delay = state.dealStep === 0 ? 140 : (state.dealStep >= 16 ? 280 : 175);
+                    timer = setTimeout(() => {
+                        dispatch({ type: 'DEAL_NEXT_BATCH' });
+                    }, delay);
+                    return () => clearTimeout(timer);
+                }
+
+                if (state.state === 'REPLACING_FLOWERS') {
+                    const delay = state.lastFlowerEvent ? 680 : 340;
+                    timer = setTimeout(() => {
+                        dispatch({ type: 'FLOWER_STEP' });
+                    }, delay);
                     return () => clearTimeout(timer);
                 }
 
@@ -4382,7 +4951,7 @@
                 }
 
                 return () => clearTimeout(timer);
-            }, [state.state, state.turn, state.lastDiscard, state.players, state.validActions.length, state.humanSkipped]);
+            }, [state.state, state.turn, state.dealStep, state.flowerCheckOffset, state.lastFlowerEvent, state.lastDiscard, state.players, state.validActions.length, state.humanSkipped]);
 
             const canHumanDiscard = state.state === 'DISCARD' && state.turn === 0;
             const canHumanDiscardRef = useRef(canHumanDiscard);
@@ -4396,6 +4965,7 @@
                 if (!canHumanDiscardRef.current || !tile) return;
                 lastDiscardUidRef.current = tile.uid;
                 SoundEngine.playTileClack(1.0);
+                SoundEngine.speakTile(0, tile.key);
                 setSelectedUid(null);
                 dispatch({ type: 'DISCARD_TILE', playerIdx: 0, tile });
             }, []);
@@ -4435,16 +5005,36 @@
             }, []);
 
             const handleNextRound = useCallback(() => {
+                SoundEngine.unlock();
                 setSelectedUid(null);
                 dispatch({ type: 'START_NEXT_ROUND' });
             }, []);
 
             const handleResetMatch = useCallback(() => {
+                SoundEngine.unlock();
                 setSelectedUid(null);
                 dispatch({ type: 'START_MATCH' });
             }, []);
 
+            const handleSkipOpening = useCallback(() => {
+                SoundEngine.unlock();
+                dispatch({ type: 'DEAL_FROM_WALL' });
+            }, []);
+
+            const handleStartDealing = useCallback(() => {
+                SoundEngine.unlock();
+                dispatch({ type: 'START_DEALING' });
+            }, []);
+
             const handleClosePicker = useCallback(() => setShowStylePicker(false), []);
+
+            const recentFlowerUidsBySeat = useMemo(() => {
+                const ev = state.lastFlowerEvent;
+                if (!ev || !ev.flowers || ev.flowers.length === 0) return [null, null, null, null];
+                const arr = [null, null, null, null];
+                arr[ev.playerIdx] = ev.flowers.map(f => f.uid);
+                return arr;
+            }, [state.lastFlowerEvent]);
 
             const showActions =
                 (state.state === 'ACTION' && state.validActions.length > 0 && state.lastDiscardPlayer !== 0) ||
@@ -4580,8 +5170,13 @@
                                     seatWind={getSeatWind(0, state.banker)}
                                     isBanker={state.banker === 0}
                                     money={state.playerMoney[0]}
+                                    recentDealUids={state.recentDealBatch && state.recentDealBatch.playerIdx === 0 ? state.recentDealBatch.uids : null}
+                                    recentFlowerUids={recentFlowerUidsBySeat[0]}
+                                    highlightFlowers={state.state === 'REPLACING_FLOWERS'}
                                 />
                             </div>
+
+                            <DealFlowerBanner state={state} onSkip={handleSkipOpening} />
 
                             {showDiceOverlay && state.wall && (
                                 <DiceRollOverlay
@@ -4590,7 +5185,7 @@
                                     bankerIdx={state.banker}
                                     openWallIdx={state.wall.openWallIdx}
                                     roundLabel={roundLabel}
-                                    onSkip={() => dispatch({ type: 'DEAL_FROM_WALL' })}
+                                    onSkip={handleStartDealing}
                                 />
                             )}
                         </div>
@@ -4648,7 +5243,7 @@
                                     SoundEngine.unlock();
                                     setSoundEnabled(v => !v);
                                 }}
-                                title={soundEnabled ? '音效與語音已開啟（兩男兩女）' : '已靜音'}
+                                title={soundEnabled ? '音效與語音已開啟（兩男兩女真人聲線）' : '已靜音'}
                                 className="touch-target px-2.5 py-1 rounded-xl bg-black/55 hover:bg-black/70 border border-white/20 text-white text-[11px] font-bold shadow-md transition-transform active:scale-95 whitespace-nowrap"
                             >
                                 {soundEnabled ? '🔊 音效開' : '🔇 靜音'}
@@ -4672,10 +5267,17 @@
                                 player={p}
                                 position={i}
                                 isTurn={state.turn === i}
+                                canDiscard={i === 0 && canHumanDiscard}
                                 onDiscard={handleDiscard}
                                 lastDrawnUid={state.lastDrawnUid}
+                                recentDealUids={state.recentDealBatch && state.recentDealBatch.playerIdx === i ? state.recentDealBatch.uids : null}
+                                recentFlowerUids={recentFlowerUidsBySeat[i]}
+                                highlightFlowers={state.state === 'REPLACING_FLOWERS'}
                             />
                         ))}
+
+                        {/* Opening 4-Tile Dealing & Flower Replacement Banner */}
+                        <DealFlowerBanner state={state} onSkip={handleSkipOpening} />
 
                         {/* Action Panel */}
                         {showActions ? (
@@ -4690,7 +5292,7 @@
                                 bankerIdx={state.banker}
                                 openWallIdx={state.wall.openWallIdx}
                                 roundLabel={roundLabel}
-                                onSkip={() => dispatch({ type: 'DEAL_FROM_WALL' })}
+                                onSkip={handleStartDealing}
                             />
                         )}
 
