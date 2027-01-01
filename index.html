@@ -10,6 +10,10 @@
     <meta name="description" content="台灣十六張麻將網頁版，支援牌山開門、尾端補花補槓、擲骰動畫、風圈連莊、花牌台數與籌碼結算。">
     <title>麻將 HTML 版</title>
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='8' y='4' width='48' height='56' rx='10' fill='%23faf7ee' stroke='%231e5c40' stroke-width='4'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' font-weight='900' fill='%23c81e1e' font-family='sans-serif'%3E%E4%B8%AD%3C/text%3E%3C/svg%3E">
+    <!-- Distinct Webfonts for the 5 Tile Styles -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=LXGW+WenKai+TC:wght@700&family=Noto+Sans+TC:wght@900&family=Noto+Serif+TC:wght@900&family=Yuji+Syuku&display=swap" rel="stylesheet">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- React & ReactDOM -->
@@ -18,6 +22,13 @@
     <!-- Babel -->
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
     <style>
+        @font-face {
+            font-family: 'MahjongKai';
+            src: url(data:font/woff2;base64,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) format('woff2');
+            font-weight: 100 900;
+            font-style: normal;
+            font-display: swap;
+        }
         html,
         body {
             margin: 0;
@@ -138,7 +149,7 @@
     <div id="root"></div>
 
     <script type="text/babel">
-        const { useState, useEffect, useReducer, useRef } = React;
+        const { useState, useEffect, useReducer, useRef, useContext } = React;
 
         // --- Constants & Utils ---
 
@@ -235,6 +246,923 @@
         };
 
         const getTileLabel = (key) => TILE_LABELS[key] || key;
+
+        // =====================================================================
+        // --- 5 MAHJONG TILE FACE STYLES & VECTOR SVG RENDERER ---
+        // =====================================================================
+
+        const TILE_STYLES = [
+            {
+                id: 'classic',
+                name: '經典台港',
+                subtitle: '書法楷體 · 實體雕花筒 · 三節竹與上下反M八條 · 水藍背',
+                useWikimedia: false,
+                faceBg: '#fcfcfa',
+                faceInner: '#ffffff',
+                faceEdge: '#ced5de',
+                sideColor: '#2ea8dd',
+                sideDark: '#1b76a3',
+                borderColor: '#cbd3dd',
+                backTop: '#38b6ea',
+                backMid: '#2494c6',
+                backBorder: '#bae6fd',
+                backPattern: 'sky',
+                inkMain: '#14191e',
+                inkRed: '#b51d20',
+                inkGreen: '#194d2c',
+                inkBlue: '#14191e',
+                inkGold: '#b45309',
+                wallTop: 'linear-gradient(180deg, #42bef0 0%, #2496c9 68%, #fcfcfa 72%, #dce2ea 100%)',
+                wallBot: 'linear-gradient(180deg, #2ca4d8 0%, #1c7ba8 58%, #f2f5f8 60%, #cbd3dd 100%)',
+                fontFamily: "'MahjongKai', 'BiauKai', 'DFKai-SB', 'STKaiti', 'KaiTi', serif"
+            },
+            {
+                id: 'riichi',
+                name: '日麻立直',
+                subtitle: '豪放行書 · 菊紋十字筒 · 尖頭索與開屏孔雀 · 純白無框',
+                useWikimedia: false,
+                faceBg: '#fffef9',
+                faceInner: '#ffffff',
+                faceEdge: '#d6d3c9',
+                sideColor: '#d97706',
+                sideDark: '#92400e',
+                borderColor: '#cbd5e1',
+                backTop: '#f59e0b',
+                backMid: '#b45309',
+                backBorder: '#fde68a',
+                backPattern: 'riichi',
+                inkMain: '#111827',
+                inkRed: '#b91c1c',
+                inkGreen: '#065f46',
+                inkBlue: '#1e3a8a',
+                inkGold: '#d97706',
+                wallTop: 'linear-gradient(180deg, #fbbf24 0%, #d97706 68%, #fffef8 72%, #e5e0d2 100%)',
+                wallBot: 'linear-gradient(180deg, #d97706 0%, #92400e 58%, #f6f3e8 60%, #d4cec0 100%)',
+                fontFamily: "'Yuji Syuku', 'Hannotate TC', 'Klee', 'STKaiti', 'Noto Serif CJK JP', serif"
+            },
+            {
+                id: 'antique',
+                name: '古董雕骨',
+                subtitle: '古籍明體角標 · 雕骨梅花筒 · 串錢倒刺索與梅枝立鶴',
+                useWikimedia: false,
+                faceBg: '#f4e5c3',
+                faceInner: '#faf0da',
+                faceEdge: '#c5a976',
+                sideColor: '#b57b24',
+                sideDark: '#6e450d',
+                borderColor: '#bda06b',
+                backTop: '#d99a36',
+                backMid: '#9a6314',
+                backBorder: '#f4d38c',
+                backPattern: 'bamboo',
+                inkMain: '#2a1d12',
+                inkRed: '#a61c1c',
+                inkGreen: '#166534',
+                inkBlue: '#1e3a5f',
+                inkGold: '#8c5319',
+                wallTop: 'linear-gradient(180deg, #e3a744 0%, #a86f1c 68%, #f6e7c6 72%, #d8bf90 100%)',
+                wallBot: 'linear-gradient(180deg, #cc8f2e 0%, #8a5812 58%, #eedcb6 60%, #c9ae7d 100%)',
+                fontFamily: "'Noto Serif TC', 'Noto Serif CJK TC', 'Songti TC', 'PMingLiU', Georgia, serif"
+            },
+            {
+                id: 'deco',
+                name: '摩登幾何',
+                subtitle: '現代黑體金線 · Art Deco 菱核太陽筒 · 摺紙青鳥與膠囊索',
+                useWikimedia: false,
+                faceBg: '#171b24',
+                faceInner: '#1f2533',
+                faceEdge: '#0b0e14',
+                sideColor: '#b58932',
+                sideDark: '#6b4e16',
+                borderColor: '#d4a84f',
+                backTop: '#212736',
+                backMid: '#10131c',
+                backBorder: '#e5bc64',
+                backPattern: 'diamond',
+                inkMain: '#f5d689',
+                inkRed: '#fb7185',
+                inkGreen: '#2dd4bf',
+                inkBlue: '#60a5fa',
+                inkGold: '#fbbf24',
+                wallTop: 'linear-gradient(180deg, #383e4c 0%, #181c24 68%, #d4a84f 72%, #8a6620 100%)',
+                wallBot: 'linear-gradient(180deg, #2a303b 0%, #12151b 58%, #c2973e 60%, #755519 100%)',
+                fontFamily: "'Noto Sans TC', 'Noto Sans CJK TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif",
+                isDark: true
+            },
+            {
+                id: 'pixel',
+                name: '像素電玩',
+                subtitle: '8-bit 街機點陣 · 像素寶石筒 · 積木竹節與可愛像素鳥',
+                useWikimedia: false,
+                faceBg: '#f6f7ff',
+                faceInner: '#ffffff',
+                faceEdge: '#94a3c8',
+                sideColor: '#4f46e5',
+                sideDark: '#312e81',
+                borderColor: '#6366f1',
+                backTop: '#4f46e5',
+                backMid: '#312e81',
+                backBorder: '#38bdf8',
+                backPattern: 'pixel',
+                inkMain: '#1e1b4b',
+                inkRed: '#e11d48',
+                inkGreen: '#059669',
+                inkBlue: '#2563eb',
+                inkGold: '#d97706',
+                wallTop: 'linear-gradient(180deg, #6366f1 0%, #4338ca 68%, #f1f5ff 72%, #c7d2fe 100%)',
+                wallBot: 'linear-gradient(180deg, #4f46e5 0%, #312e81 58%, #e0e7ff 60%, #a5b4fc 100%)',
+                fontFamily: "'DotGothic16', 'Unifont', 'WenQuanYi Zen Hei Sharp', monospace",
+                isPixel: true
+            }
+        ];
+
+        const TILE_STYLE_MAP = {};
+        TILE_STYLES.forEach(s => { TILE_STYLE_MAP[s.id] = s; });
+
+        const TileStyleContext = React.createContext('classic');
+
+        const CN_NUMS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+        const WIND_CHARS = { w1: '東', w2: '南', w3: '西', w4: '北' };
+        const FLOWER_META = {
+            s1: { ch: '春', num: '1', kind: 'season' },
+            s2: { ch: '夏', num: '2', kind: 'season' },
+            s3: { ch: '秋', num: '3', kind: 'season' },
+            s4: { ch: '冬', num: '4', kind: 'season' },
+            f1: { ch: '梅', num: '1', kind: 'plant' },
+            f2: { ch: '蘭', num: '2', kind: 'plant' },
+            f3: { ch: '竹', num: '3', kind: 'plant' },
+            f4: { ch: '菊', num: '4', kind: 'plant' }
+        };
+
+        function buildTileSvgMarkup(tileKey, styleId = 'classic', hidden = false) {
+            const st = TILE_STYLE_MAP[styleId] || TILE_STYLE_MAP.classic;
+            const sid = st.id;
+            const ff = st.fontFamily;
+            const bg = st.isDark ? '#171b24' : st.faceBg;
+
+            // --- HIDDEN TILE BACK ---
+            if (hidden) {
+                let patternSvg = '';
+                if (st.backPattern === 'diamond') {
+                    patternSvg = `
+                        <rect x="9" y="9" width="52" height="76" rx="4" fill="none" stroke="${st.backBorder}" stroke-width="1.5" opacity="0.85"/>
+                        <polygon points="35,20 53,47 35,74 17,47" fill="none" stroke="${st.backBorder}" stroke-width="1.7"/>
+                        <polygon points="35,28 46,47 35,66 24,47" fill="${st.backBorder}" opacity="0.22"/>
+                        <path d="M13 18 L18 13 M52 13 L57 18 M13 76 L18 81 M52 81 L57 76" stroke="${st.backBorder}" stroke-width="1.5"/>
+                        <circle cx="35" cy="47" r="3.2" fill="${st.backBorder}"/>
+                    `;
+                } else if (st.backPattern === 'bamboo') {
+                    patternSvg = `
+                        <line x1="17" y1="6" x2="17" y2="88" stroke="#000" stroke-width="1" opacity="0.16"/>
+                        <line x1="29" y1="6" x2="29" y2="88" stroke="#000" stroke-width="1.2" opacity="0.18"/>
+                        <line x1="41" y1="6" x2="41" y2="88" stroke="#000" stroke-width="1.2" opacity="0.18"/>
+                        <line x1="53" y1="6" x2="53" y2="88" stroke="#000" stroke-width="1" opacity="0.16"/>
+                        <line x1="8" y1="30" x2="62" y2="30" stroke="#fff7e0" stroke-width="1.4" opacity="0.32"/>
+                        <line x1="8" y1="64" x2="62" y2="64" stroke="#fff7e0" stroke-width="1.4" opacity="0.32"/>
+                        <rect x="10" y="10" width="50" height="74" rx="4" fill="none" stroke="${st.backBorder}" stroke-width="1.5" opacity="0.7"/>
+                    `;
+                } else if (st.backPattern === 'riichi') {
+                    patternSvg = `
+                        <rect x="8" y="8" width="54" height="78" rx="6" fill="none" stroke="#fef3c7" stroke-width="1.6" opacity="0.8"/>
+                        <circle cx="35" cy="47" r="14" fill="none" stroke="#fef3c7" stroke-width="1.4" opacity="0.55"/>
+                        <circle cx="35" cy="47" r="7" fill="#fef3c7" opacity="0.22"/>
+                    `;
+                } else if (st.backPattern === 'pixel') {
+                    patternSvg = `
+                        <g shape-rendering="crispEdges">
+                            <rect x="10" y="10" width="50" height="74" fill="none" stroke="#38bdf8" stroke-width="3"/>
+                            <rect x="14" y="14" width="6" height="6" fill="#fbbf24"/>
+                            <rect x="50" y="14" width="6" height="6" fill="#fbbf24"/>
+                            <rect x="14" y="74" width="6" height="6" fill="#fbbf24"/>
+                            <rect x="50" y="74" width="6" height="6" fill="#fbbf24"/>
+                            <rect x="27" y="39" width="16" height="16" fill="#38bdf8" opacity="0.35"/>
+                            <rect x="31" y="43" width="8" height="8" fill="#fbbf24"/>
+                        </g>
+                    `;
+                } else {
+                        patternSvg = `
+                            <rect x="8" y="8" width="54" height="78" rx="6" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="0.32"/>
+                        `;
+                    }
+                const rx = st.isPixel ? 3 : 9;
+                return `<svg viewBox="0 0 70 98" width="100%" height="100%" style="display:block;width:100%;height:100%;" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="2" y="4" width="66" height="92" rx="${rx}" fill="${st.faceEdge}"/>
+                    <rect x="2" y="2" width="66" height="88" rx="${rx}" fill="${st.backMid}"/>
+                    <rect x="4" y="3" width="62" height="84" rx="${Math.max(2, rx - 1)}" fill="${st.backTop}"/>
+                    <rect x="5" y="4" width="60" height="20" rx="${Math.max(1, rx - 2)}" fill="#ffffff" opacity="0.14"/>
+                    ${patternSvg}
+                </svg>`;
+            }
+
+            // --- FACE SHELL DECOR ---
+            let decor = '';
+            if (sid === 'deco') {
+                decor = `
+                    <rect x="7" y="6" width="56" height="80" rx="4" fill="none" stroke="#d4a84f" stroke-width="1" opacity="0.5"/>
+                    <path d="M9 17 L9 8 L18 8 M52 8 L61 8 L61 17 M9 75 L9 84 L18 84 M52 84 L61 84 L61 75" fill="none" stroke="#f5d689" stroke-width="1.8"/>
+                `;
+            } else if (sid === 'antique') {
+                decor = `
+                    <rect x="6.5" y="5.5" width="57" height="81" rx="4" fill="none" stroke="#b08e56" stroke-width="1.2" opacity="0.65"/>
+                    <rect x="9" y="8" width="52" height="76" rx="2.5" fill="none" stroke="#c8ab77" stroke-width="0.7" opacity="0.45"/>
+                `;
+            } else if (sid === 'pixel') {
+                decor = `
+                    <g shape-rendering="crispEdges">
+                        <rect x="6" y="5" width="58" height="82" fill="none" stroke="#1e1b4b" stroke-width="2.5"/>
+                        <rect x="8" y="7" width="4" height="4" fill="#6366f1"/>
+                        <rect x="58" y="7" width="4" height="4" fill="#6366f1"/>
+                        <rect x="8" y="81" width="4" height="4" fill="#6366f1"/>
+                        <rect x="58" y="81" width="4" height="4" fill="#6366f1"/>
+                    </g>
+                `;
+            }
+
+            const drawDot = (cx, cy, r, color) => {
+                if (sid === 'riichi') {
+                    const ir = (r * 0.68).toFixed(1), cr = (r * 0.48).toFixed(1), arm = r * 0.42;
+                    return `<g>
+                        <circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}"/>
+                        <circle cx="${cx}" cy="${cy}" r="${ir}" fill="#ffffff"/>
+                        <circle cx="${cx}" cy="${cy}" r="${cr}" fill="${color}"/>
+                        <line x1="${(cx - arm).toFixed(1)}" y1="${cy}" x2="${(cx + arm).toFixed(1)}" y2="${cy}" stroke="#ffffff" stroke-width="${Math.max(1.5, r * 0.22).toFixed(1)}"/>
+                        <line x1="${cx}" y1="${(cy - arm).toFixed(1)}" x2="${cx}" y2="${(cy + arm).toFixed(1)}" stroke="#ffffff" stroke-width="${Math.max(1.5, r * 0.22).toFixed(1)}"/>
+                    </g>`;
+                }
+                if (sid === 'antique') {
+                    let petals = '';
+                    const pr = (r * 0.44).toFixed(1), pd = r * 0.50;
+                    for (let a = 0; a < 360; a += 60) {
+                        const rad = a * Math.PI / 180;
+                        petals += `<circle cx="${(cx + Math.cos(rad) * pd).toFixed(1)}" cy="${(cy + Math.sin(rad) * pd).toFixed(1)}" r="${pr}" fill="${color}"/>`;
+                    }
+                    return `<g>
+                        <circle cx="${cx}" cy="${cy}" r="${(r * 1.02).toFixed(1)}" fill="none" stroke="${color}" stroke-width="0.9" opacity="0.5"/>
+                        ${petals}
+                        <circle cx="${cx}" cy="${cy}" r="${(r * 0.36).toFixed(1)}" fill="${bg}"/>
+                        <circle cx="${cx}" cy="${cy}" r="${(r * 0.18).toFixed(1)}" fill="${color}"/>
+                    </g>`;
+                }
+                if (sid === 'deco') {
+                    const d = r * 0.52;
+                    return `<g>
+                        <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${color}" stroke-width="2.1"/>
+                        <circle cx="${cx}" cy="${cy}" r="${(r * 0.68).toFixed(1)}" fill="none" stroke="#f5d689" stroke-width="0.9" opacity="0.8"/>
+                        <polygon points="${cx},${(cy - d).toFixed(1)} ${(cx + d).toFixed(1)},${cy} ${cx},${(cy + d).toFixed(1)} ${(cx - d).toFixed(1)},${cy}" fill="${color}"/>
+                        <circle cx="${cx}" cy="${cy}" r="${Math.max(1.2, r * 0.16).toFixed(1)}" fill="#171b24"/>
+                    </g>`;
+                }
+                if (sid === 'pixel') {
+                    const u = Math.max(2, Math.round(r * 0.38));
+                    const x0 = Math.round(cx), y0 = Math.round(cy);
+                    return `<g shape-rendering="crispEdges">
+                        <rect x="${x0 - u * 2}" y="${y0 - u}" width="${u * 4}" height="${u * 2}" fill="#1e1b4b"/>
+                        <rect x="${x0 - u}" y="${y0 - u * 2}" width="${u * 2}" height="${u * 4}" fill="#1e1b4b"/>
+                        <rect x="${x0 - u * 2 + 1}" y="${y0 - u + 1}" width="${u * 4 - 2}" height="${u * 2 - 2}" fill="${color}"/>
+                        <rect x="${x0 - u + 1}" y="${y0 - u * 2 + 1}" width="${u * 2 - 2}" height="${u * 4 - 2}" fill="${color}"/>
+                        <rect x="${x0 - u + 1}" y="${y0 - u + 1}" width="${Math.max(2, u - 1)}" height="${Math.max(2, u - 1)}" fill="#ffffff"/>
+                    </g>`;
+                }
+                // Classic Taiwanese: Photo-accurate solid circle with 4-spoke flared white flower cross
+                    const arm = (r * 0.86).toFixed(1), flare = (r * 0.27).toFixed(1), neck = (r * 0.14).toFixed(1);
+                    return `<g>
+                        <circle cx="${cx}" cy="${cy}" r="${r}" fill="${color}"/>
+                        <circle cx="${cx}" cy="${cy}" r="${(r * 0.88).toFixed(1)}" fill="none" stroke="#ffffff" stroke-width="0.7" opacity="0.55"/>
+                        <path d="M${cx},${(cy - arm).toFixed(1)} L${(cx + +flare).toFixed(1)},${(cy - arm * 0.82).toFixed(1)} L${(cx + +neck).toFixed(1)},${(cy - neck).toFixed(1)} L${(cx + arm * 0.82).toFixed(1)},${(cy - flare).toFixed(1)} L${(cx + +arm).toFixed(1)},${cy} L${(cx + arm * 0.82).toFixed(1)},${(cy + +flare).toFixed(1)} L${(cx + +neck).toFixed(1)},${(cy + +neck).toFixed(1)} L${(cx + +flare).toFixed(1)},${(cy + arm * 0.82).toFixed(1)} L${cx},${(cy + +arm).toFixed(1)} L${(cx - flare).toFixed(1)},${(cy + arm * 0.82).toFixed(1)} L${(cx - neck).toFixed(1)},${(cy + +neck).toFixed(1)} L${(cx - arm * 0.82).toFixed(1)},${(cy + +flare).toFixed(1)} L${(cx - arm).toFixed(1)},${cy} L${(cx - arm * 0.82).toFixed(1)},${(cy - flare).toFixed(1)} L${(cx - neck).toFixed(1)},${(cy - neck).toFixed(1)} L${(cx - flare).toFixed(1)},${(cy - arm * 0.82).toFixed(1)} Z" fill="#ffffff"/>
+                        <circle cx="${cx}" cy="${cy}" r="${(r * 0.16).toFixed(1)}" fill="${color}"/>
+                    </g>`;
+                };
+
+            const drawOneDot = () => {
+                if (sid === 'riichi') {
+                    let petals = '';
+                    for (let i = 0; i < 12; i++) {
+                        petals += `<ellipse cx="35" cy="30" rx="3.4" ry="8.5" fill="${i % 2 === 0 ? st.inkRed : st.inkGreen}" stroke="#ffffff" stroke-width="0.9" transform="rotate(${i * 30} 35 46)"/>`;
+                    }
+                    return `<g>
+                        <circle cx="35" cy="46" r="23" fill="${st.inkBlue}"/>
+                        <circle cx="35" cy="46" r="20" fill="#ffffff"/>
+                        ${petals}
+                        <circle cx="35" cy="46" r="8.5" fill="#ffffff"/>
+                        <circle cx="35" cy="46" r="6.2" fill="${st.inkRed}"/>
+                        <circle cx="35" cy="46" r="2.2" fill="#ffffff"/>
+                    </g>`;
+                }
+                if (sid === 'antique') {
+                    let outerP = '', innerP = '';
+                    for (let i = 0; i < 12; i++) outerP += `<ellipse cx="35" cy="27.5" rx="3.6" ry="6.2" fill="${st.inkRed}" transform="rotate(${i * 30} 35 48)"/>`;
+                    for (let i = 0; i < 6; i++) innerP += `<ellipse cx="35" cy="38.5" rx="3.2" ry="5.5" fill="${st.inkGreen}" transform="rotate(${i * 60} 35 48)"/>`;
+                    return `<g>
+                        <text x="14" y="20" font-family="${ff}" font-size="11" font-weight="800" fill="${st.inkRed}">1</text>
+                        <circle cx="35" cy="48" r="21.5" fill="none" stroke="${st.inkBlue}" stroke-width="1.4" stroke-dasharray="3 2"/>
+                        ${outerP}
+                        <circle cx="35" cy="48" r="13.5" fill="${bg}" stroke="${st.inkGold}" stroke-width="1.2"/>
+                        ${innerP}
+                        <circle cx="35" cy="48" r="4.8" fill="${st.inkRed}"/>
+                        <circle cx="35" cy="48" r="2" fill="${bg}"/>
+                    </g>`;
+                }
+                if (sid === 'deco') {
+                    let rays = '';
+                    for (let i = 0; i < 16; i++) {
+                        const len = i % 2 === 0 ? 22 : 16;
+                        const rad = (i * 22.5) * Math.PI / 180;
+                        rays += `<line x1="${(35 + Math.cos(rad) * 8).toFixed(1)}" y1="${(46 + Math.sin(rad) * 8).toFixed(1)}" x2="${(35 + Math.cos(rad) * len).toFixed(1)}" y2="${(46 + Math.sin(rad) * len).toFixed(1)}" stroke="${i % 2 === 0 ? '#f5d689' : st.inkGreen}" stroke-width="${i % 2 === 0 ? 1.8 : 1.2}"/>`;
+                    }
+                    return `<g>
+                        <circle cx="35" cy="46" r="22.5" fill="none" stroke="#f5d689" stroke-width="1.5"/>
+                        <circle cx="35" cy="46" r="16" fill="none" stroke="${st.inkGreen}" stroke-width="1" opacity="0.7"/>
+                        ${rays}
+                        <polygon points="35,34 47,46 35,58 23,46" fill="${st.inkRed}" stroke="#f5d689" stroke-width="1.5"/>
+                        <polygon points="35,40 41,46 35,52 29,46" fill="#171b24"/>
+                        <circle cx="35" cy="46" r="2.2" fill="#f5d689"/>
+                    </g>`;
+                }
+                if (sid === 'pixel') {
+                    return `<g shape-rendering="crispEdges">
+                        <rect x="23" y="24" width="24" height="44" fill="#1e1b4b"/>
+                        <rect x="17" y="30" width="36" height="32" fill="#1e1b4b"/>
+                        <rect x="13" y="36" width="44" height="20" fill="#1e1b4b"/>
+                        <rect x="25" y="26" width="20" height="40" fill="${st.inkGreen}"/>
+                        <rect x="19" y="32" width="32" height="28" fill="${st.inkGreen}"/>
+                        <rect x="15" y="38" width="40" height="16" fill="${st.inkGreen}"/>
+                        <rect x="25" y="32" width="20" height="28" fill="#ffffff"/>
+                        <rect x="21" y="36" width="28" height="20" fill="#ffffff"/>
+                        <rect x="27" y="36" width="16" height="20" fill="${st.inkRed}"/>
+                        <rect x="23" y="40" width="24" height="12" fill="${st.inkRed}"/>
+                        <rect x="29" y="40" width="4" height="4" fill="#ffffff"/>
+                        <rect x="33" y="44" width="4" height="4" fill="#fbbf24"/>
+                    </g>`;
+                }
+                // Classic Taiwanese: Photo-accurate 10-petal white-and-black floral ring + crimson cross core
+                    let petals = '';
+                    for (let i = 0; i < 10; i++) {
+                        petals += `<ellipse cx="35" cy="33.5" rx="2.9" ry="5.5" fill="#ffffff" stroke="${st.inkMain}" stroke-width="1.3" transform="rotate(${i * 36} 35 46)"/>`;
+                    }
+                    return `<g>
+                        <circle cx="35" cy="46" r="23" fill="${st.inkMain}"/>
+                        <circle cx="35" cy="46" r="20.6" fill="#ffffff"/>
+                        <circle cx="35" cy="46" r="19.2" fill="${st.inkGreen}"/>
+                        <circle cx="35" cy="46" r="17.2" fill="#ffffff"/>
+                        ${petals}
+                        <circle cx="35" cy="46" r="8.8" fill="${st.inkRed}" stroke="${st.inkMain}" stroke-width="0.9"/>
+                        <path d="M35,39.5 L36.8,44.2 L41.5,46 L36.8,47.8 L35,52.5 L33.2,47.8 L28.5,46 L33.2,44.2 Z" fill="#ffffff"/>
+                        <circle cx="35" cy="46" r="1.4" fill="${st.inkRed}"/>
+                    </g>`;
+                };
+
+            const drawStick = (x, y, w, h, color, rot = 0) => {
+                const cx = x + w / 2, cy = y + h / 2;
+                const tf = rot ? ` transform="rotate(${rot} ${cx} ${cy})"` : '';
+                if (sid === 'riichi') {
+                    return `<g${tf}>
+                        <polygon points="${cx},${y} ${x + w},${y + 3.5} ${x + w * 0.85},${cy} ${x + w},${y + h - 3.5} ${cx},${y + h} ${x},${y + h - 3.5} ${x + w * 0.15},${cy} ${x},${y + 3.5}" fill="${color}"/>
+                        <path d="M${x + 1.2} ${cy - 2} L${cx} ${cy + 1.2} L${x + w - 1.2} ${cy - 2}" fill="none" stroke="#ffffff" stroke-width="1.6"/>
+                        <line x1="${cx}" y1="${y + 4}" x2="${cx}" y2="${cy - 2.2}" stroke="#ffffff" stroke-width="1.1" opacity="0.65"/>
+                        <line x1="${cx}" y1="${cy + 3.2}" x2="${cx}" y2="${y + h - 4}" stroke="#ffffff" stroke-width="1.1" opacity="0.65"/>
+                    </g>`;
+                }
+                if (sid === 'antique') {
+                    return `<g${tf}>
+                        <path d="M${x} ${y + 1.5} Q${cx} ${y - 1} ${x + w} ${y + 1.5} L${x + w * 0.72} ${cy} L${x + w} ${y + h - 1.5} Q${cx} ${y + h + 1} ${x} ${y + h - 1.5} L${x + w * 0.28} ${cy} Z" fill="${color}"/>
+                        <line x1="${x + 1}" y1="${cy - 2.5}" x2="${x + w - 1}" y2="${cy - 2.5}" stroke="${bg}" stroke-width="1.3"/>
+                        <line x1="${x + 1}" y1="${cy + 2.5}" x2="${x + w - 1}" y2="${cy + 2.5}" stroke="${bg}" stroke-width="1.3"/>
+                        <circle cx="${cx}" cy="${cy}" r="1.4" fill="${bg}"/>
+                    </g>`;
+                }
+                if (sid === 'deco') {
+                    return `<g${tf}>
+                        <rect x="${x + 1}" y="${y}" width="${w - 2}" height="${h}" rx="${((w - 2) / 2).toFixed(1)}" fill="none" stroke="${color}" stroke-width="2"/>
+                        <line x1="${x + 1.5}" y1="${cy - 3}" x2="${x + w - 1.5}" y2="${cy - 6}" stroke="#f5d689" stroke-width="1.6"/>
+                        <line x1="${x + 1.5}" y1="${cy + 6}" x2="${x + w - 1.5}" y2="${cy + 3}" stroke="#f5d689" stroke-width="1.6"/>
+                        <polygon points="${cx},${cy - 2.6} ${cx + 2.2},${cy} ${cx},${cy + 2.6} ${cx - 2.2},${cy}" fill="#f5d689"/>
+                    </g>`;
+                }
+                if (sid === 'pixel') {
+                    const rx = Math.round(x), ry = Math.round(y), rw = Math.max(6, Math.round(w)), rh = Math.round(h);
+                    const mid = Math.round(ry + rh / 2);
+                    return `<g${tf} shape-rendering="crispEdges">
+                        <rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="#1e1b4b"/>
+                        <rect x="${rx + 1}" y="${ry + 1}" width="${rw - 2}" height="${rh - 2}" fill="${color}"/>
+                        <rect x="${rx + 1}" y="${ry + 1}" width="2" height="${rh - 2}" fill="#ffffff" opacity="0.45"/>
+                        <rect x="${rx}" y="${mid - 1}" width="${rw}" height="3" fill="#ffffff"/>
+                        <rect x="${rx + 1}" y="${mid}" width="${rw - 2}" height="1" fill="#1e1b4b"/>
+                    </g>`;
+                }
+                // Classic Taiwanese: Photo-accurate 3-bead hollow carved bamboo stalk
+                    const segH = h / 3;
+                    const rxOut = (w * 0.48).toFixed(1), ryOut = (segH * 0.56).toFixed(1);
+                    const rxIn = Math.max(1.2, w * 0.22).toFixed(1), ryIn = Math.max(1.4, segH * 0.28).toFixed(1);
+                    const y1 = (y + segH * 0.52).toFixed(1);
+                    const y2 = cy.toFixed(1);
+                    const y3 = (y + h - segH * 0.52).toFixed(1);
+                    return `<g${tf}>
+                        <rect x="${(cx - w * 0.36).toFixed(1)}" y="${(y + 1.5).toFixed(1)}" width="${(w * 0.72).toFixed(1)}" height="${(h - 3).toFixed(1)}" fill="${color}"/>
+                        <ellipse cx="${cx.toFixed(1)}" cy="${y1}" rx="${rxOut}" ry="${ryOut}" fill="${color}"/>
+                        <ellipse cx="${cx.toFixed(1)}" cy="${y2}" rx="${rxOut}" ry="${ryOut}" fill="${color}"/>
+                        <ellipse cx="${cx.toFixed(1)}" cy="${y3}" rx="${rxOut}" ry="${ryOut}" fill="${color}"/>
+                        <ellipse cx="${cx.toFixed(1)}" cy="${y1}" rx="${rxIn}" ry="${ryIn}" fill="#ffffff"/>
+                        <ellipse cx="${cx.toFixed(1)}" cy="${y2}" rx="${rxIn}" ry="${ryIn}" fill="#ffffff"/>
+                        <ellipse cx="${cx.toFixed(1)}" cy="${y3}" rx="${rxIn}" ry="${ryIn}" fill="#ffffff"/>
+                    </g>`;
+                };
+            const CLASSIC_CN_NUMS = ['', '一', '二', '三', '四', '伍', '六', '七', '八', '九'];
+            const drawStickBetween = (x1, y1, x2, y2, w, color) => {
+                const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+                const len = Math.hypot(x2 - x1, y2 - y1);
+                const deg = (Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI) - 90;
+                return drawStick(mx - w / 2, my - len / 2, w, len, color, +deg.toFixed(1));
+            };
+
+            const drawOneBamBird = () => {
+                if (sid === 'riichi') {
+                    let tail = '';
+                    for (let i = -3; i <= 3; i++) {
+                        tail += `<g transform="rotate(${i * 22} 35 56)">
+                            <path d="M35,56 L31,20 Q35,14 39,20 Z" fill="${st.inkGreen}" stroke="#ffffff" stroke-width="0.8"/>
+                            <circle cx="35" cy="22" r="2.7" fill="#fbbf24"/>
+                            <circle cx="35" cy="22" r="1.3" fill="${st.inkRed}"/>
+                        </g>`;
+                    }
+                    return `<g>
+                        ${tail}
+                        <ellipse cx="35" cy="57" rx="10" ry="13" fill="${st.inkBlue}"/>
+                        <path d="M35,44 C31,37 31,31 36,30 C40,30 41,35 37,44 Z" fill="${st.inkBlue}"/>
+                        <polygon points="39,31 45,33 39,35" fill="${st.inkRed}"/>
+                        <circle cx="37" cy="32.5" r="1.4" fill="#ffffff"/>
+                        <path d="M33,29 L31,25 M35,29 L35,24 M37,29 L39,25" stroke="${st.inkRed}" stroke-width="1.4" stroke-linecap="round"/>
+                        <path d="M31,70 L28,77 M39,70 L42,77" stroke="${st.inkRed}" stroke-width="2" stroke-linecap="round"/>
+                    </g>`;
+                }
+                if (sid === 'antique') {
+                    return `<g>
+                        <text x="14" y="20" font-family="${ff}" font-size="11" font-weight="800" fill="${st.inkRed}">1</text>
+                        <path d="M12,73 Q32,63 58,69" fill="none" stroke="#6e450d" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M42,67 Q49,59 55,56" fill="none" stroke="#6e450d" stroke-width="1.8" stroke-linecap="round"/>
+                        <circle cx="55" cy="55" r="3.8" fill="${st.inkRed}"/>
+                        <circle cx="55" cy="55" r="1.3" fill="${bg}"/>
+                        <circle cx="17" cy="68" r="3.2" fill="${st.inkRed}"/>
+                        <circle cx="17" cy="68" r="1.1" fill="${bg}"/>
+                        <path d="M35,54 L33,67 M39,55 L42,63 L36,64" fill="none" stroke="${st.inkMain}" stroke-width="1.8" stroke-linecap="round"/>
+                        <ellipse cx="36" cy="45" rx="12" ry="9" transform="rotate(-18 36 45)" fill="#fdfbf4" stroke="${st.inkMain}" stroke-width="1.6"/>
+                        <path d="M23,49 L14,56 L26,53 Z" fill="${st.inkMain}"/>
+                        <path d="M42,38 Q48,26 42,20" fill="none" stroke="${st.inkMain}" stroke-width="4" stroke-linecap="round"/>
+                        <circle cx="41" cy="20" r="4.5" fill="#fdfbf4" stroke="${st.inkMain}" stroke-width="1.4"/>
+                        <circle cx="41" cy="17" r="2.2" fill="${st.inkRed}"/>
+                        <polygon points="45,19 54,22 45,23" fill="#b45309"/>
+                        <circle cx="42" cy="20" r="1" fill="#000"/>
+                    </g>`;
+                }
+                if (sid === 'deco') {
+                    return `<g>
+                        <polygon points="35,18 46,32 35,44 24,32" fill="${st.inkGreen}" stroke="#f5d689" stroke-width="1.2"/>
+                        <polygon points="35,32 58,24 48,46 35,44" fill="${st.inkBlue}" stroke="#f5d689" stroke-width="1.2"/>
+                        <polygon points="35,32 12,24 22,46 35,44" fill="${st.inkGreen}" stroke="#f5d689" stroke-width="1.2" opacity="0.85"/>
+                        <polygon points="35,44 48,46 35,76 22,46" fill="${st.inkRed}" stroke="#f5d689" stroke-width="1.2"/>
+                        <polygon points="35,44 42,60 35,76 28,60" fill="#f5d689" opacity="0.45"/>
+                        <polygon points="35,18 40,12 37,22" fill="#f5d689"/>
+                        <circle cx="35" cy="28" r="2" fill="#171b24"/>
+                    </g>`;
+                }
+                if (sid === 'pixel') {
+                    return `<g shape-rendering="crispEdges">
+                        <rect x="27" y="15" width="8" height="4" fill="${st.inkRed}"/>
+                        <rect x="23" y="19" width="8" height="4" fill="${st.inkRed}"/>
+                        <rect x="27" y="19" width="16" height="16" fill="${st.inkGreen}"/>
+                        <rect x="35" y="23" width="4" height="4" fill="#ffffff"/>
+                        <rect x="37" y="23" width="2" height="4" fill="#1e1b4b"/>
+                        <rect x="43" y="23" width="10" height="4" fill="#fbbf24"/>
+                        <rect x="43" y="27" width="6" height="4" fill="#f97316"/>
+                        <rect x="21" y="35" width="26" height="24" fill="${st.inkGreen}"/>
+                        <rect x="31" y="39" width="14" height="16" fill="#fef08a"/>
+                        <rect x="17" y="39" width="12" height="14" fill="${st.inkBlue}"/>
+                        <rect x="21" y="43" width="6" height="6" fill="#38bdf8"/>
+                        <rect x="13" y="55" width="12" height="8" fill="${st.inkRed}"/>
+                        <rect x="17" y="63" width="8" height="6" fill="${st.inkRed}"/>
+                        <rect x="27" y="59" width="4" height="12" fill="#f97316"/>
+                        <rect x="37" y="59" width="4" height="12" fill="#f97316"/>
+                        <rect x="25" y="71" width="8" height="4" fill="#f97316"/>
+                        <rect x="35" y="71" width="8" height="4" fill="#f97316"/>
+                    </g>`;
+                }
+                // Classic Taiwanese: Photo-accurate left-facing crimson-white peacock with lush dark-green upright tail plume
+                    return `<g>
+                        <!-- Tall Lush Dark Pine-Green Peacock Tail Plume (upper right) -->
+                        <path d="M27,54 C21,39 22,19 36,12 C49,13 57,28 53,48 C50,55 43,58 34,58 Z" fill="${st.inkGreen}"/>
+                        <path d="M35,54 L28,22 M37,54 L36,14 M39,54 L44,18 M41,54 L51,28 M42,54 L52,41" stroke="#ffffff" stroke-width="1.3" stroke-dasharray="3.2 2.4" stroke-linecap="round" opacity="0.88"/>
+                        <circle cx="31" cy="24" r="1.7" fill="#ffffff"/>
+                        <circle cx="39" cy="19" r="1.8" fill="#ffffff"/>
+                        <circle cx="46" cy="26" r="1.7" fill="#ffffff"/>
+                        <circle cx="48" cy="36" r="1.7" fill="#ffffff"/>
+                        <circle cx="43" cy="44" r="1.6" fill="#ffffff"/>
+                        <!-- Crimson Side Tail Feathers -->
+                        <path d="M40,56 Q52,55 57,59 Q50,63 40,61 Z" fill="${st.inkRed}"/>
+                        <!-- Crimson Legs & Claws -->
+                        <path d="M30,66 L26,77 M26,77 L19,78 M26,77 L24,81 M26,77 L31,80" fill="none" stroke="${st.inkRed}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M36,66 L35,76 M35,76 L31,79 M35,76 L41,79" fill="none" stroke="${st.inkRed}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <!-- White Body with Bold Crimson Outline & Wing -->
+                        <path d="M25,35 C20,38 17,48 18,57 C20,66 32,69 42,64 C46,61 46,53 39,50 C31,47 29,40 25,35 Z" fill="#ffffff" stroke="${st.inkRed}" stroke-width="2.2"/>
+                        <path d="M25,52 C30,48 39,51 39,58 C36,63 27,63 25,58 Z" fill="${st.inkRed}"/>
+                        <path d="M27,55 C31,53 35,55 35,58" fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round"/>
+                        <!-- Head, Crest, Eye & Left-Pointing Beak -->
+                        <path d="M20,33 C20,27 25,25 27,31 L24,35 Z" fill="${st.inkRed}"/>
+                        <circle cx="22.5" cy="36.5" r="4.5" fill="#ffffff" stroke="${st.inkRed}" stroke-width="1.9"/>
+                        <circle cx="21.5" cy="36" r="1.4" fill="${st.inkMain}"/>
+                        <polygon points="18,35.5 11.5,38 18.5,39.8" fill="${st.inkRed}"/>
+                    </g>`;
+                };
+
+            const drawTextGlyph = (ch, x, y, size, color, extra = '') => {
+                if (sid === 'riichi') {
+                    const ox = (x - size * 0.045).toFixed(1);
+                    return `<g transform="translate(${ox},${y}) skewX(-5) scale(0.96, 0.94)">
+                        <text x="0" y="0" text-anchor="middle" font-family="${ff}" font-size="${size}" font-weight="900" font-style="italic" fill="${color}" stroke="${color}" stroke-width="0.6" paint-order="stroke" ${extra}>${ch}</text>
+                    </g>`;
+                }
+                if (sid === 'pixel') {
+                    return `<g>
+                        <text x="${x + 2.5}" y="${y + 2.5}" text-anchor="middle" font-family="${ff}" font-size="${size}" font-weight="900" fill="#cbd5e1">${ch}</text>
+                        <text x="${x}" y="${y}" text-anchor="middle" font-family="${ff}" font-size="${size}" font-weight="900" fill="${color}" ${extra}>${ch}</text>
+                    </g>`;
+                }
+                if (sid === 'classic') {
+                    return `<text x="${x}" y="${y}" text-anchor="middle" font-family="${ff}" font-size="${size}" font-weight="700" fill="${color}" stroke="${color}" stroke-width="0.7" paint-order="stroke" ${extra}>${ch}</text>`;
+                }
+                return `<text x="${x}" y="${y}" text-anchor="middle" font-family="${ff}" font-size="${size}" font-weight="900" fill="${color}" ${extra}>${ch}</text>`;
+            };
+
+            let art = '';
+            const k = tileKey || '';
+
+            if (k[0] === 'c') {
+                const n = parseInt(k.slice(1), 10);
+                if (sid === 'riichi') {
+                    art = `
+                        ${drawTextGlyph(CN_NUMS[n] || n, 35, 37, 29, st.inkMain)}
+                        <g transform="translate(33.8,72.5) skewX(-5) scale(1.0, 0.86)">
+                            <text x="0" y="0" text-anchor="middle" font-family="${ff}" font-size="29" font-weight="900" font-style="italic" fill="${st.inkRed}" stroke="${st.inkRed}" stroke-width="0.55" paint-order="stroke">萬</text>
+                        </g>
+                    `;
+                } else if (sid === 'antique') {
+                    art = `
+                        <text x="15" y="21" font-family="${ff}" font-size="11" font-weight="800" fill="${st.inkBlue}">${n}</text>
+                        <text x="36" y="39" text-anchor="middle" font-family="${ff}" font-size="27" font-weight="900" fill="${st.inkMain}">${CN_NUMS[n] || n}</text>
+                        <rect x="17" y="47" width="36" height="31" rx="4" fill="none" stroke="${st.inkRed}" stroke-width="1.6"/>
+                        <text x="35" y="73" text-anchor="middle" font-family="${ff}" font-size="28" font-weight="900" fill="${st.inkRed}">萬</text>
+                    `;
+                } else if (sid === 'deco') {
+                    art = `
+                        <text x="35" y="36" text-anchor="middle" font-family="${ff}" font-size="27" font-weight="900" fill="${st.inkMain}">${CN_NUMS[n] || n}</text>
+                        <line x1="15" y1="45" x2="30" y2="45" stroke="#f5d689" stroke-width="1.2"/>
+                        <polygon points="35,41.5 38.5,45 35,48.5 31.5,45" fill="#f5d689"/>
+                        <line x1="40" y1="45" x2="55" y2="45" stroke="#f5d689" stroke-width="1.2"/>
+                        <text x="35" y="75" text-anchor="middle" font-family="${ff}" font-size="29" font-weight="900" fill="${st.inkRed}">萬</text>
+                    `;
+                } else if (sid === 'pixel') {
+                    art = `
+                        <rect x="10" y="9" width="12" height="12" fill="${st.inkBlue}" shape-rendering="crispEdges"/>
+                        <text x="16" y="19" text-anchor="middle" font-family="monospace" font-size="10" font-weight="900" fill="#ffffff">${n}</text>
+                        ${drawTextGlyph(CN_NUMS[n] || n, 38, 39, 27, st.inkMain)}
+                        <g shape-rendering="crispEdges" fill="#6366f1">
+                            <rect x="16" y="45" width="4" height="3"/><rect x="24" y="45" width="4" height="3"/><rect x="32" y="45" width="6" height="3"/><rect x="42" y="45" width="4" height="3"/><rect x="50" y="45" width="4" height="3"/>
+                        </g>
+                        ${drawTextGlyph('萬', 35, 76, 30, st.inkRed)}
+                    `;
+                } else {
+                    // Classic Taiwanese 書法楷體 (authentic 一二三四伍六七八九 in black + crimson 萬)
+                        art = `
+                            <text x="35" y="39" text-anchor="middle" font-family="${ff}" font-size="31" font-weight="700" fill="${st.inkMain}" stroke="${st.inkMain}" stroke-width="0.65" paint-order="stroke">${CLASSIC_CN_NUMS[n] || n}</text>
+                            <text x="35" y="76" text-anchor="middle" font-family="${ff}" font-size="33" font-weight="700" fill="${st.inkRed}" stroke="${st.inkRed}" stroke-width="0.65" paint-order="stroke">萬</text>
+                        `;
+                }
+            } else if (k[0] === 'd') {
+                const n = parseInt(k.slice(1), 10);
+                const cBlk = sid === 'classic' ? st.inkMain : st.inkBlue;
+                    if (n === 1) art = drawOneDot();
+                    else if (n === 2) art = sid === 'classic'
+                        ? drawDot(35, 28, 12, cBlk) + drawDot(35, 64, 12, st.inkGreen)
+                        : drawDot(35, 28, 11.5, st.inkGreen) + drawDot(35, 64, 11.5, st.inkBlue);
+                    else if (n === 3) art = drawDot(20, 22, 9.8, cBlk) + drawDot(35, 46, 9.8, st.inkRed) + drawDot(50, 70, 9.8, st.inkGreen);
+                    else if (n === 4) art = sid === 'classic'
+                        ? drawDot(22, 26, 10.2, st.inkGreen) + drawDot(48, 26, 10.2, cBlk) + drawDot(22, 66, 10.2, cBlk) + drawDot(48, 66, 10.2, st.inkGreen)
+                        : drawDot(22, 26, 10, st.inkBlue) + drawDot(48, 26, 10, st.inkGreen) + drawDot(22, 66, 10, st.inkGreen) + drawDot(48, 66, 10, st.inkBlue);
+                    else if (n === 5) art = sid === 'classic'
+                        ? drawDot(20, 22, 9.2, st.inkGreen) + drawDot(50, 22, 9.2, cBlk) + drawDot(35, 46, 9.4, st.inkRed) + drawDot(20, 70, 9.2, cBlk) + drawDot(50, 70, 9.2, st.inkGreen)
+                        : drawDot(20, 22, 9, st.inkBlue) + drawDot(50, 22, 9, st.inkGreen) + drawDot(35, 46, 9.2, st.inkRed) + drawDot(20, 70, 9, st.inkGreen) + drawDot(50, 70, 9, st.inkBlue);
+                    else if (n === 6) art = drawDot(23, 21, 8.8, st.inkGreen) + drawDot(47, 21, 8.8, st.inkGreen) + drawDot(23, 50, 8.8, st.inkRed) + drawDot(47, 50, 8.8, st.inkRed) + drawDot(23, 72, 8.8, st.inkRed) + drawDot(47, 72, 8.8, st.inkRed);
+                    else if (n === 7) art = drawDot(18, 19, 7.8, st.inkGreen) + drawDot(35, 26, 7.8, st.inkGreen) + drawDot(52, 33, 7.8, st.inkGreen) + drawDot(23, 54, 8.4, st.inkRed) + drawDot(47, 54, 8.4, st.inkRed) + drawDot(23, 73, 8.4, st.inkRed) + drawDot(47, 73, 8.4, st.inkRed);
+                    else if (n === 8) art = [18, 37, 56, 75].map(y => drawDot(23, y, 8, cBlk) + drawDot(47, y, 8, cBlk)).join('');
+                    else if (n === 9) art = [18, 35, 52].map(x => drawDot(x, 22, 7.6, cBlk)).join('') + [18, 35, 52].map(x => drawDot(x, 46, 7.6, st.inkRed)).join('') + [18, 35, 52].map(x => drawDot(x, 70, 7.6, st.inkGreen)).join('');
+            } else if (k[0] === 'b') {
+                const n = parseInt(k.slice(1), 10);
+                const bTop = sid === 'classic' ? st.inkMain : st.inkBlue;
+                    if (n === 1) art = drawOneBamBird();
+                    else if (n === 2) art = drawStick(30, 14, 9.6, 28, bTop) + drawStick(30, 49, 9.6, 28, st.inkGreen);
+                    else if (n === 3) art = drawStick(30, 14, 9.6, 28, bTop) + drawStick(17, 49, 9.6, 28, st.inkGreen) + drawStick(43, 49, 9.6, 28, st.inkGreen);
+                    else if (n === 4) art = sid === 'classic'
+                        ? drawStick(18, 14, 9.6, 28, st.inkMain) + drawStick(42, 14, 9.6, 28, st.inkMain) + drawStick(18, 49, 9.6, 28, st.inkGreen) + drawStick(42, 49, 9.6, 28, st.inkGreen)
+                        : drawStick(18, 15, 10, 27, st.inkBlue) + drawStick(42, 15, 10, 27, st.inkGreen) + drawStick(18, 50, 10, 27, st.inkGreen) + drawStick(42, 50, 10, 27, st.inkBlue);
+                    else if (n === 5) art = sid === 'classic'
+                        ? drawStick(14, 14, 9, 28, st.inkMain) + drawStick(47, 14, 9, 28, st.inkMain) + drawStick(30.5, 31, 9, 28, st.inkRed) + drawStick(14, 49, 9, 28, st.inkGreen) + drawStick(47, 49, 9, 28, st.inkGreen)
+                        : drawStick(13, 15, 9, 27, st.inkGreen) + drawStick(48, 15, 9, 27, st.inkBlue) + drawStick(30.5, 32, 9, 28, st.inkRed) + drawStick(13, 50, 9, 27, st.inkBlue) + drawStick(48, 50, 9, 27, st.inkGreen);
+                    else if (n === 6) art = sid === 'classic'
+                        ? [14, 30.5, 47].map(x => drawStick(x, 14, 9, 28, st.inkMain) + drawStick(x, 49, 9, 28, st.inkGreen)).join('')
+                        : [14, 30.5, 47].map(x => drawStick(x, 15, 9, 27, st.inkGreen) + drawStick(x, 50, 9, 27, st.inkBlue)).join('');
+                    else if (n === 7) art = drawStick(30.8, 10, 8.4, 22, st.inkRed) + [14, 30.8, 47.6].map(x => drawStick(x, 35, 8.4, 21, bTop) + drawStick(x, 59, 8.4, 21, st.inkGreen)).join('');
+                    else if (n === 8) {
+                        if (sid === 'pixel') {
+                            art = [12, 24, 36, 48].map(x => drawStick(x, 14, 9, 26, st.inkGreen) + drawStick(x, 50, 9, 26, st.inkBlue)).join('');
+                        } else {
+                            // Photo-accurate 8-Bamboo: TOP = Upside-down M (|/|), BOTTOM = Upright M (|/|)
+                            const cTop = sid === 'riichi' ? st.inkGreen : (sid === 'classic' ? st.inkMain : st.inkGreen);
+                            const cBot = sid === 'riichi' ? st.inkGreen : (sid === 'classic' ? st.inkGreen : st.inkBlue);
+                            const sw = sid === 'classic' ? 7.2 : 6.4;
+                            art =
+                                // Top Upside-Down M (diagonals rise from bottom of verticals to center peak)
+                                drawStickBetween(14, 13, 14, 41, sw, cTop) +
+                                drawStickBetween(14, 39.5, 35, 19.5, sw, cTop) +
+                                drawStickBetween(35, 19.5, 56, 39.5, sw, cTop) +
+                                drawStickBetween(56, 13, 56, 41, sw, cTop) +
+                                // Bottom Upright M (diagonals drop from top of verticals to center valley)
+                                drawStickBetween(14, 49, 14, 77, sw, cBot) +
+                                drawStickBetween(14, 50.5, 35, 70.5, sw, cBot) +
+                                drawStickBetween(35, 70.5, 56, 50.5, sw, cBot) +
+                                drawStickBetween(56, 49, 56, 77, sw, cBot);
+                        }
+                    } else if (n === 9) art = [11, 35, 59].map(y => drawStick(13, y, 8.6, 21, st.inkGreen) + drawStick(30.7, y, 8.6, 21, st.inkRed) + drawStick(48.4, y, 8.6, 21, bTop)).join('');
+            } else if (WIND_CHARS[k]) {
+                const ch = WIND_CHARS[k];
+                if (sid === 'antique') {
+                    art = `<circle cx="35" cy="46" r="22" fill="none" stroke="${st.inkGold}" stroke-width="1.2" opacity="0.55"/>${drawTextGlyph(ch, 35, 60, 38, st.inkMain)}`;
+                } else if (sid === 'deco') {
+                    art = `<polygon points="35,16 58,46 35,76 12,46" fill="none" stroke="#f5d689" stroke-width="1.1" opacity="0.45"/>${drawTextGlyph(ch, 35, 60, 39, st.inkMain)}`;
+                } else {
+                    art = drawTextGlyph(ch, 35, sid === 'riichi' ? 59 : 62, sid === 'riichi' ? 38 : 42, st.inkMain);
+                }
+            } else if (k === 'h5') {
+                art = (sid === 'antique' ? `<rect x="15" y="16" width="40" height="60" rx="5" fill="none" stroke="${st.inkRed}" stroke-width="1.4" opacity="0.45"/>` : '') +
+                      drawTextGlyph('中', 35, sid === 'riichi' ? 60 : 63, sid === 'riichi' ? 40 : 44, st.inkRed);
+            } else if (k === 'h6') {
+                art = (sid === 'antique' ? `<rect x="15" y="16" width="40" height="60" rx="5" fill="none" stroke="${st.inkGreen}" stroke-width="1.4" opacity="0.45"/>` : '') +
+                      drawTextGlyph('發', 35, sid === 'riichi' ? 59 : 62, sid === 'riichi' ? 38 : 42, st.inkGreen);
+            } else if (k === 'h7') {
+                if (sid === 'riichi') {
+                    art = `
+                        <rect x="10" y="10" width="50" height="72" rx="7" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.4"/>
+                        <path d="M16 16 Q35 13 54 16" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+                    `;
+                } else if (sid === 'antique') {
+                    art = `
+                        <rect x="13" y="13" width="44" height="66" rx="2" fill="none" stroke="${st.inkBlue}" stroke-width="3"/>
+                        <rect x="18" y="18" width="34" height="56" fill="none" stroke="${st.inkBlue}" stroke-width="1.3"/>
+                        <path d="M13 23 H23 V13 M47 13 V23 H57 M13 69 H23 V79 M47 79 V69 H57" fill="none" stroke="${st.inkBlue}" stroke-width="2"/>
+                        <circle cx="35" cy="46" r="6" fill="none" stroke="${st.inkBlue}" stroke-width="1.1" opacity="0.4"/>
+                    `;
+                } else if (sid === 'deco') {
+                    art = `
+                        <polygon points="21,13 49,13 57,21 57,71 49,79 21,79 13,71 13,21" fill="none" stroke="#f5d689" stroke-width="2.4"/>
+                        <polygon points="24,18 46,18 52,24 52,68 46,74 24,74 18,68 18,24" fill="none" stroke="${st.inkBlue}" stroke-width="1.2"/>
+                        <polygon points="35,28 43,46 35,64 27,46" fill="none" stroke="#f5d689" stroke-width="1.2" opacity="0.65"/>
+                    `;
+                } else if (sid === 'pixel') {
+                    art = `<g shape-rendering="crispEdges">
+                        <rect x="14" y="14" width="42" height="64" fill="none" stroke="${st.inkBlue}" stroke-width="5"/>
+                        <rect x="20" y="20" width="30" height="52" fill="none" stroke="#38bdf8" stroke-width="2"/>
+                        <rect x="13" y="13" width="6" height="6" fill="#38bdf8"/>
+                        <rect x="51" y="13" width="6" height="6" fill="#38bdf8"/>
+                        <rect x="13" y="73" width="6" height="6" fill="#38bdf8"/>
+                        <rect x="51" y="73" width="6" height="6" fill="#38bdf8"/>
+                    </g>`;
+                } else {
+                    // Classic Taiwanese: Photo-accurate Black-and-White Ornate Carved Fretwork Frame
+                        art = `
+                            <rect x="12" y="12" width="46" height="66" rx="1.5" fill="none" stroke="${st.inkMain}" stroke-width="2.2"/>
+                            <rect x="15.5" y="15.5" width="39" height="59" rx="1" fill="none" stroke="${st.inkMain}" stroke-width="3.6" stroke-dasharray="6.5 3.5"/>
+                            <rect x="19.5" y="19.5" width="31" height="51" rx="1" fill="#ffffff" stroke="${st.inkMain}" stroke-width="2"/>
+                            <path d="M12 22 H19.5 M50.5 22 H58 M12 68 H19.5 M50.5 68 H58 M23 12 V19.5 M47 12 V19.5 M23 70.5 V78 M47 70.5 V78" stroke="${st.inkMain}" stroke-width="1.8"/>
+                        `;
+                }
+            } else if (FLOWER_META[k]) {
+                const fm = FLOWER_META[k];
+                const col = fm.kind === 'season' ? st.inkRed : st.inkGreen;
+                const acc = fm.kind === 'season' ? st.inkGold : st.inkBlue;
+                if (sid === 'riichi') {
+                    art = `
+                        <text x="15" y="22" font-family="${ff}" font-size="13" font-weight="900" fill="${col}">${fm.num}</text>
+                        <circle cx="35" cy="52" r="18" fill="none" stroke="${col}" stroke-width="2.2"/>
+                        ${drawTextGlyph(fm.ch, 35, 60, 24, col)}
+                    `;
+                } else if (sid === 'antique') {
+                    art = `
+                        <text x="15" y="22" font-family="${ff}" font-size="12" font-weight="900" fill="${col}">${fm.num}</text>
+                        <rect x="20" y="24" width="30" height="44" rx="3" fill="none" stroke="${col}" stroke-width="1.5"/>
+                        <text x="35" y="56" text-anchor="middle" font-family="${ff}" font-size="29" font-weight="900" fill="${col}">${fm.ch}</text>
+                        <circle cx="53" cy="74" r="4" fill="${acc}" opacity="0.65"/>
+                        <circle cx="46" cy="76" r="2.5" fill="${col}" opacity="0.7"/>
+                    `;
+                } else if (sid === 'deco') {
+                    art = `
+                        <text x="15" y="21" font-family="${ff}" font-size="12" font-weight="900" fill="#f5d689">${fm.num}</text>
+                        <path d="M18,74 V38 A17,17 0 0,1 52,38 V74 Z" fill="none" stroke="#f5d689" stroke-width="1.5"/>
+                        <text x="35" y="59" text-anchor="middle" font-family="${ff}" font-size="28" font-weight="900" fill="${col}">${fm.ch}</text>
+                    `;
+                } else if (sid === 'pixel') {
+                    art = `
+                        <rect x="10" y="9" width="12" height="12" fill="${col}" shape-rendering="crispEdges"/>
+                        <text x="16" y="19" text-anchor="middle" font-family="monospace" font-size="10" font-weight="900" fill="#ffffff">${fm.num}</text>
+                        ${drawTextGlyph(fm.ch, 35, 57, 30, col)}
+                        <g shape-rendering="crispEdges">
+                            <rect x="33" y="65" width="4" height="4" fill="${col}"/>
+                            <rect x="29" y="69" width="4" height="4" fill="${col}"/>
+                            <rect x="37" y="69" width="4" height="4" fill="${col}"/>
+                            <rect x="33" y="73" width="4" height="4" fill="${col}"/>
+                            <rect x="33" y="69" width="4" height="4" fill="#fbbf24"/>
+                        </g>
+                    `;
+                } else {
+                    // Classic Taiwanese: Photo-accurate corner numeral+calligraphy + miniature botanical illustration
+                        let illus = '';
+                        if (k === 'f3') {
+                            // 竹: Twin green bamboo stalks & leaves
+                            illus = `
+                                <path d="M26,76 L26,42 M37,76 L37,37 M46,76 L46,45" stroke="${st.inkGreen}" stroke-width="3" stroke-linecap="round"/>
+                                <path d="M24,56 H28 M24,66 H28 M35,51 H39 M35,62 H39 M44,58 H48" stroke="#ffffff" stroke-width="1.2"/>
+                                <path d="M26,52 Q16,47 14,53 Q20,56 26,54 M37,46 Q49,40 54,46 Q46,50 37,48 M46,55 Q55,51 58,57 Q51,60 46,57 M26,62 Q17,60 15,66 Q21,67 26,64" fill="${st.inkGreen}"/>
+                            `;
+                        } else if (k === 'f2') {
+                            // 蘭: Arched green orchid blades & two crimson buds
+                            illus = `
+                                <path d="M35,77 Q28,58 17,50 M35,77 Q33,52 36,36 M35,77 Q42,56 54,50 M35,77 Q24,66 15,66 M35,77 Q46,66 56,66" fill="none" stroke="${st.inkGreen}" stroke-width="2.2" stroke-linecap="round"/>
+                                <circle cx="22" cy="59" r="4.2" fill="${st.inkRed}" stroke="#ffffff" stroke-width="0.9"/>
+                                <circle cx="48" cy="59" r="4.2" fill="${st.inkRed}" stroke="#ffffff" stroke-width="0.9"/>
+                                <circle cx="22" cy="59" r="1.4" fill="#ffffff"/>
+                                <circle cx="48" cy="59" r="1.4" fill="#ffffff"/>
+                            `;
+                        } else if (k === 'f1') {
+                            // 梅: Plum branch with crimson 5-petal blossom
+                            illus = `
+                                <path d="M18,75 Q30,66 44,68 M28,70 Q28,50 36,38 M32,54 Q45,49 52,43" fill="none" stroke="${st.inkGreen}" stroke-width="2.2" stroke-linecap="round"/>
+                                <g transform="translate(38,57)">
+                                    <circle cx="0" cy="-5" r="4" fill="${st.inkRed}"/><circle cx="4.8" cy="-1.5" r="4" fill="${st.inkRed}"/><circle cx="3" cy="4" r="4" fill="${st.inkRed}"/><circle cx="-3" cy="4" r="4" fill="${st.inkRed}"/><circle cx="-4.8" cy="-1.5" r="4" fill="${st.inkRed}"/>
+                                    <circle cx="0" cy="0" r="3" fill="#ffffff"/><circle cx="0" cy="0" r="1.3" fill="${st.inkRed}"/>
+                                </g>
+                                <circle cx="49" cy="43" r="3" fill="${st.inkRed}"/>
+                            `;
+                        } else if (k === 'f4') {
+                            // 菊: Lush crimson chrysanthemum bloom & leaves
+                            illus = `
+                                <path d="M35,77 V60 M35,72 Q22,68 17,73 M35,72 Q48,68 53,73" fill="none" stroke="${st.inkGreen}" stroke-width="2.3" stroke-linecap="round"/>
+                                <g transform="translate(35,54)">
+                                    <ellipse cx="0" cy="-8" rx="3.2" ry="6" fill="${st.inkRed}"/><ellipse cx="0" cy="-8" rx="3.2" ry="6" fill="${st.inkRed}" transform="rotate(45)"/><ellipse cx="0" cy="-8" rx="3.2" ry="6" fill="${st.inkRed}" transform="rotate(90)"/><ellipse cx="0" cy="-8" rx="3.2" ry="6" fill="${st.inkRed}" transform="rotate(135)"/><ellipse cx="0" cy="-8" rx="3.2" ry="6" fill="${st.inkRed}" transform="rotate(180)"/><ellipse cx="0" cy="-8" rx="3.2" ry="6" fill="${st.inkRed}" transform="rotate(225)"/><ellipse cx="0" cy="-8" rx="3.2" ry="6" fill="${st.inkRed}" transform="rotate(270)"/><ellipse cx="0" cy="-8" rx="3.2" ry="6" fill="${st.inkRed}" transform="rotate(315)"/>
+                                    <circle cx="0" cy="0" r="4.5" fill="#ffffff" stroke="${st.inkRed}" stroke-width="1.3"/>
+                                    <circle cx="0" cy="0" r="2" fill="${st.inkRed}"/>
+                                </g>
+                            `;
+                        } else {
+                            // 春夏秋冬: Seasonal crimson blossom with green stem & leaves
+                            illus = `
+                                <path d="M35,77 Q33,64 35,55 M34,68 Q21,62 17,67 Q24,72 34,70 M36,66 Q49,60 53,65 Q46,70 36,68" fill="${st.inkGreen}" stroke="${st.inkGreen}" stroke-width="1.6" stroke-linejoin="round"/>
+                                <g transform="translate(35,52)">
+                                    <circle cx="0" cy="-5.5" r="4.8" fill="${st.inkRed}"/><circle cx="5.2" cy="-1.6" r="4.8" fill="${st.inkRed}"/><circle cx="3.2" cy="4.4" r="4.8" fill="${st.inkRed}"/><circle cx="-3.2" cy="4.4" r="4.8" fill="${st.inkRed}"/><circle cx="-5.2" cy="-1.6" r="4.8" fill="${st.inkRed}"/>
+                                    <circle cx="0" cy="0" r="4.2" fill="#ffffff"/>
+                                    <circle cx="0" cy="0" r="2.2" fill="${st.inkRed}"/>
+                                </g>
+                            `;
+                        }
+                        if (fm.kind === 'season') {
+                            // 春夏秋冬: Black numeral left, Crimson calligraphy right
+                            art = `
+                                <text x="15" y="26" font-family="serif" font-size="16" font-weight="900" fill="${st.inkMain}">${fm.num}</text>
+                                <text x="48" y="28" text-anchor="middle" font-family="${ff}" font-size="22" font-weight="700" fill="${st.inkRed}" stroke="${st.inkRed}" stroke-width="0.5" paint-order="stroke">${fm.ch}</text>
+                                ${illus}
+                            `;
+                        } else {
+                            // 梅蘭竹菊: Black calligraphy left, Crimson numeral right
+                            art = `
+                                <text x="23" y="28" text-anchor="middle" font-family="${ff}" font-size="22" font-weight="700" fill="${st.inkMain}" stroke="${st.inkMain}" stroke-width="0.5" paint-order="stroke">${fm.ch}</text>
+                                <text x="53" y="26" text-anchor="middle" font-family="serif" font-size="16" font-weight="900" fill="${st.inkRed}">${fm.num}</text>
+                                ${illus}
+                            `;
+                        }
+                }
+            }
+
+            const rx = st.isPixel ? 3 : 9;
+            return `<svg viewBox="0 0 70 98" width="100%" height="100%" style="display:block;width:100%;height:100%;" xmlns="http://www.w3.org/2000/svg">
+                <rect x="2" y="5" width="66" height="91" rx="${rx}" fill="${st.sideDark}"/>
+                <rect x="2" y="3" width="66" height="90" rx="${rx}" fill="${st.sideColor}"/>
+                <rect x="2" y="1.5" width="66" height="87" rx="${Math.max(2, rx - 0.5)}" fill="${st.faceEdge}"/>
+                <rect x="3.5" y="2.5" width="63" height="84" rx="${Math.max(2, rx - 1.5)}" fill="${st.faceBg}" stroke="${st.borderColor}" stroke-width="1"/>
+                <rect x="5" y="4" width="60" height="80" rx="${Math.max(1, rx - 3)}" fill="${st.faceInner}" opacity="0.55"/>
+                ${decor}
+                ${art}
+            </svg>`;
+        }
+
+        const TileArt = ({ tileKey, hidden = false, rotated = false, styleOverride = null, className = "" }) => {
+            const ctxStyle = useContext(TileStyleContext);
+            const styleId = styleOverride || ctxStyle || 'classic';
+            const style = TILE_STYLE_MAP[styleId] || TILE_STYLE_MAP.classic;
+            const [imgFailed, setImgFailed] = useState(false);
+
+            useEffect(() => { setImgFailed(false); }, [tileKey, hidden, styleId]);
+
+            if (style.useWikimedia && !imgFailed) {
+                const url = hidden ? getTileImage('hide') : getTileImage(tileKey);
+                if (url) {
+                    return (
+                        <img
+                            src={url}
+                            alt={hidden ? "hidden" : getTileLabel(tileKey)}
+                            onError={() => setImgFailed(true)}
+                            className={`w-full h-full object-contain drop-shadow-md select-none pointer-events-none ${rotated ? 'rotate-90' : ''} ${className}`}
+                            draggable={false}
+                        />
+                    );
+                }
+            }
+
+            const svgHtml = buildTileSvgMarkup(tileKey, styleId, hidden);
+            return (
+                <div
+                    aria-label={hidden ? "牌背" : getTileLabel(tileKey)}
+                    className={`w-full h-full flex items-center justify-center drop-shadow-md select-none pointer-events-none ${rotated ? 'rotate-90' : ''} ${className}`}
+                    dangerouslySetInnerHTML={{ __html: svgHtml }}
+                />
+            );
+        };
+
+        const StylePickerModal = ({ currentStyle, onSelect, onClose }) => {
+            const previewKeys = ['c5', 'd1', 'd6', 'b1', 'b8', 'w1', 'h7', 's1'];
+            return (
+                <div
+                    onClick={onClose}
+                    className="fixed inset-0 z-[110] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full max-w-xl bg-[#122e20] border-2 border-amber-400/70 rounded-3xl p-4 sm:p-6 shadow-2xl text-white max-h-[90dvh] overflow-y-auto thin-scroll animate-pop"
+                    >
+                        <div className="flex items-center justify-between mb-3">
+                            <div>
+                                <h2 className="text-lg sm:text-xl font-black text-amber-300">選擇麻將牌面樣式（5 種圖樣設計）</h2>
+                                <p className="text-xs text-emerald-100/75">比較字體、一筒/筒子、一條/索子、白板與牌背差異，點擊即時套用</p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className="touch-target px-3 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/15"
+                            >
+                                完成
+                            </button>
+                        </div>
+
+                        <div className="space-y-2.5">
+                            {TILE_STYLES.map((st) => {
+                                const active = currentStyle === st.id;
+                                return (
+                                    <button
+                                        key={st.id}
+                                        type="button"
+                                        onClick={() => onSelect(st.id)}
+                                        className={`
+                                            touch-target w-full text-left rounded-2xl p-3 border-2 transition-all active:scale-[0.99]
+                                            flex flex-col gap-2
+                                            ${active
+                                                ? 'bg-amber-400/20 border-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.3)]'
+                                                : 'bg-black/30 border-white/10 hover:border-white/30 hover:bg-black/40'}
+                                        `}
+                                    >
+                                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-sm sm:text-base font-black text-white">{st.name}</span>
+                                                {active && (
+                                                    <span className="px-2 py-0.5 rounded-full bg-amber-400 text-stone-950 text-[10px] font-black">
+                                                        使用中
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="text-[11px] text-emerald-100/80">{st.subtitle}</div>
+                                        </div>
+
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                            {previewKeys.map((pk) => (
+                                                <div key={pk} className="w-[34px] h-[48px] sm:w-[38px] sm:h-[53px] shrink-0">
+                                                    <TileArt tileKey={pk} styleOverride={st.id} />
+                                                </div>
+                                            ))}
+                                            <div className="w-[34px] h-[48px] sm:w-[38px] sm:h-[53px] shrink-0 ml-0.5">
+                                                <TileArt hidden styleOverride={st.id} />
+                                            </div>
+                                        </div>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
 
         const formatMoney = (val) => `$${val.toLocaleString('en-US')}`;
 
@@ -1744,6 +2672,8 @@
         // =====================================================================
 
         const WallStackCell = ({ topTaken, bottomTaken, topDead = false, bottomDead = false, isHorizontalWall, isNextHead, isNextTail }) => {
+            const styleId = useContext(TileStyleContext);
+            const st = TILE_STYLE_MAP[styleId] || TILE_STYLE_MAP.classic;
             const count = (topTaken ? 0 : 1) + (bottomTaken ? 0 : 1);
             const sizeCls = isHorizontalWall
                 ? 'w-[min(2.25vw,29px)] h-[min(3.3vh,27px)]'
@@ -1761,10 +2691,10 @@
             const isAnyDead = (!topTaken && topDead) || (!bottomTaken && bottomDead);
             const bottomLayerBg = bottomDead
                 ? 'linear-gradient(180deg, #b83b32 0%, #87231c 58%, #f4eedc 60%, #dfd5bc 100%)'
-                : 'linear-gradient(180deg, #1b9659 0%, #167a47 58%, #f4eedc 60%, #dfd5bc 100%)';
+                : st.wallBot;
             const topLayerBg = topDead
                 ? 'linear-gradient(180deg, #d1483e 0%, #992921 68%, #fbf8ee 72%, #e8dfc7 100%)'
-                : 'linear-gradient(180deg, #27b86e 0%, #188c52 68%, #fbf8ee 72%, #e8dfc7 100%)';
+                : st.wallTop;
 
             return (
                 <div
@@ -1952,20 +2882,12 @@
             const marginClass = isHorizontal ? '-my-[0.85vh]' : 'm-[0.15vh]';
 
             if (hidden) {
-                const hideUrl = getTileImage('hide');
                 return (
-                    <div className={`${wClass} ${hClass} ${marginClass} shadow-sm transform transition-all shrink-0`}>
-                        <img
-                            src={hideUrl}
-                            alt="hidden"
-                            className={`w-full h-full object-contain ${isHorizontal ? 'rotate-90' : ''}`}
-                            draggable={false}
-                        />
+                    <div className={`${wClass} ${hClass} ${marginClass} shadow-sm transform transition-all shrink-0 flex items-center justify-center`}>
+                        <TileArt hidden rotated={isHorizontal} />
                     </div>
                 );
             }
-
-            const imgUrl = getTileImage(tile.key);
 
             return (
                 <div
@@ -1981,16 +2903,7 @@
                         ${isHorizontal ? 'p-0.5' : 'p-0'}
                     `}
                 >
-                    {imgUrl ? (
-                        <img
-                            src={imgUrl}
-                            alt={getTileLabel(tile.key)}
-                            className={`w-full h-full object-contain drop-shadow-md ${isHorizontal ? 'rotate-90' : ''}`}
-                            draggable={false}
-                        />
-                    ) : (
-                        <span className="text-xs text-white">{getTileLabel(tile.key)}</span>
-                    )}
+                    <TileArt tileKey={tile.key} rotated={isHorizontal} />
                     {isNew && (
                         <span className="absolute -top-[1.1vh] -right-[0.4vh] px-1 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[1.1vh] font-black leading-none shadow">
                             新
@@ -2242,7 +3155,9 @@
                             {act.tiles && (
                                 <div className="flex mt-[0.6vh] scale-90">
                                     {act.tiles.map((k, idx) => (
-                                        <img key={idx} src={getTileImage(k)} className="w-[2.6vh] h-[3.6vh] bg-white/20 mx-0.5 rounded-sm object-contain" />
+                                        <div key={idx} className="w-[2.6vh] h-[3.6vh] bg-white/15 mx-0.5 rounded-sm">
+                                            <TileArt tileKey={k} />
+                                        </div>
                                     ))}
                                 </div>
                             )}
@@ -2263,15 +3178,7 @@
         // =====================================================================
 
         const PortraitTileImg = ({ tileKey, hidden = false, rotated = false, className = "" }) => {
-            const url = hidden ? getTileImage('hide') : getTileImage(tileKey);
-            return (
-                <img
-                    src={url}
-                    alt={hidden ? "hidden" : getTileLabel(tileKey)}
-                    className={`w-full h-full object-contain drop-shadow-sm select-none pointer-events-none ${rotated ? 'rotate-90' : ''} ${className}`}
-                    draggable={false}
-                />
-            );
+            return <TileArt tileKey={tileKey} hidden={hidden} rotated={rotated} className={className} />;
         };
 
         const PortraitTopPlayer = ({ player, isTurn, seatWind, isBanker, money }) => {
@@ -3169,9 +4076,25 @@
             const [state, dispatch] = useReducer(gameReducer, initialState);
             const [selectedUid, setSelectedUid] = useState(null);
             const [soundEnabled, setSoundEnabled] = useState(true);
+            const [tileStyle, setTileStyle] = useState(() => {
+                try {
+                    const saved = window.localStorage.getItem('mahjong_tile_style');
+                    return saved && TILE_STYLE_MAP[saved] ? saved : 'classic';
+                } catch (e) {
+                    return 'classic';
+                }
+            });
+            const [showStylePicker, setShowStylePicker] = useState(false);
             const lastSpokenSeqRef = useRef(0);
             const lastDiscardUidRef = useRef(null);
             const isPortrait = useIsPortrait();
+
+            const handleSelectTileStyle = (id) => {
+                if (!TILE_STYLE_MAP[id]) return;
+                setTileStyle(id);
+                try { window.localStorage.setItem('mahjong_tile_style', id); } catch (e) {}
+                SoundEngine.playTileSelect();
+            };
 
             useEffect(() => {
                 dispatch({ type: 'START_MATCH' });
@@ -3402,9 +4325,12 @@
             const roundLabel = getRoundLabel(state.roundWind, state.dealerCount, state.lianZhuang);
             const showDiceOverlay = state.state === 'ROLLING_DICE' || state.state === 'DICE_RESULT';
 
+            const currentStyleObj = TILE_STYLE_MAP[tileStyle] || TILE_STYLE_MAP.classic;
+
             // --- PORTRAIT MODE (Approved 4-Sided Layout) ---
             if (isPortrait) {
                 return (
+                    <TileStyleContext.Provider value={tileStyle}>
                     <div className="w-full h-[100dvh] bg-[#1a3c26] p-1 overflow-hidden relative font-sans select-none flex flex-col">
                         <div className="flex-1 min-h-0 rounded-2xl border-[4px] border-[#5c3a21] bg-[#2d5a3f] shadow-2xl relative overflow-hidden flex flex-col text-white">
                             <div
@@ -3425,6 +4351,18 @@
                                     </span>
                                 </div>
                                 <div className="flex items-center gap-1 shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            SoundEngine.unlock();
+                                            setShowStylePicker(true);
+                                        }}
+                                        aria-label="切換牌面樣式"
+                                        title={`目前牌面：${currentStyleObj.name}`}
+                                        className="touch-target px-1.5 py-0.5 rounded bg-black/40 border border-amber-300/40 text-amber-200 font-bold active:scale-95"
+                                    >
+                                        🀄
+                                    </button>
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -3527,12 +4465,21 @@
                         {state.state === 'GAME_OVER' && (
                             <GameOverModal state={state} onNextRound={handleNextRound} onResetMatch={handleResetMatch} />
                         )}
+                        {showStylePicker && (
+                            <StylePickerModal
+                                currentStyle={tileStyle}
+                                onSelect={handleSelectTileStyle}
+                                onClose={() => setShowStylePicker(false)}
+                            />
+                        )}
                     </div>
+                    </TileStyleContext.Provider>
                 );
             }
 
             // --- LANDSCAPE MODE (Classic 4-Sided Layout + Visible 4-Sided 牌山 + 鐵八墩 + Wind/Money/Dice) ---
             return (
+                <TileStyleContext.Provider value={tileStyle}>
                 <div className="w-full h-[100dvh] bg-[#1a3c26] overflow-hidden relative font-sans select-none">
                     <div className="absolute inset-[1vh] rounded-[3vh] border-[1.2vh] border-[#5c3a21] bg-[#2d5a3f] shadow-2xl overflow-hidden">
                         {/* Felt Texture Overlay */}
@@ -3590,8 +4537,19 @@
                             </div>
                         </div>
 
-                        {/* Top-Right Sound Toggle & Reset Buttons */}
+                        {/* Top-Right Tile Style, Sound Toggle & Reset Buttons */}
                         <div className="absolute top-[2vh] right-[2vh] z-30 flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    SoundEngine.unlock();
+                                    setShowStylePicker(true);
+                                }}
+                                title={`切換牌面樣式（目前：${currentStyleObj.name}）`}
+                                className="touch-target px-3 py-1.5 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 border border-amber-300/50 text-amber-100 text-xs font-bold shadow-md transition active:scale-95"
+                            >
+                                🀄 {currentStyleObj.name}
+                            </button>
                             <button
                                 type="button"
                                 onClick={() => {
@@ -3648,8 +4606,18 @@
                         {state.state === 'GAME_OVER' && (
                             <GameOverModal state={state} onNextRound={handleNextRound} onResetMatch={handleResetMatch} />
                         )}
+
+                        {/* Tile Style Picker Modal */}
+                        {showStylePicker && (
+                            <StylePickerModal
+                                currentStyle={tileStyle}
+                                onSelect={handleSelectTileStyle}
+                                onClose={() => setShowStylePicker(false)}
+                            />
+                        )}
                     </div>
                 </div>
+                </TileStyleContext.Provider>
             );
         };
 
