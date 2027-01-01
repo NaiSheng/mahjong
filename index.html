@@ -1947,6 +1947,9 @@
             return options;
         }
 
+        const isConcealedKongSet = (set) => !!(set && set.length === 4 && set[0] && set[0].concealedKong);
+        const hasPublicOpenSet = (openSets) => !!(openSets && openSets.some(s => !isConcealedKongSet(s)));
+
         function getKongOptions(hand, tile, isSelfDraw, openSets = []) {
             const options = [];
             const handKeys = hand.map(t => t.key);
@@ -2177,16 +2180,23 @@
                         anKe++;
                     }
                 });
+                // 暗槓計為暗刻（三暗刻/四暗刻/五暗刻）
+                openSets.forEach(set => {
+                    if (isConcealedKongSet(set)) anKe++;
+                });
 
                 if (anKe >= 5) { tai += 8; reasons.push("五暗刻 8台"); }
                 else if (anKe === 4) { tai += 5; reasons.push("四暗刻 5台"); }
                 else if (anKe === 3) { tai += 2; reasons.push("三暗刻 2台"); }
 
-                if (openSets.length === 0) {
+                // 暗槓不破門清與不求人（僅有暗槓視同門清）
+                if (!hasPublicOpenSet(openSets)) {
                     if (isSelfDraw) {
                         tai += 1; reasons.push("不求人 1台");
                     }
                     tai += 1; reasons.push("門清 1台");
+                } else if (!isSelfDraw && handTiles.length === 1 && openSets.length === 5 && !openSets.some(isConcealedKongSet)) {
+                    tai += 2; reasons.push("全求人 2台");
                 }
 
                 const dragons = (tripCounts['h5'] ? 1 : 0) + (tripCounts['h6'] ? 1 : 0) + (tripCounts['h7'] ? 1 : 0);
@@ -2226,8 +2236,9 @@
         }
 
         // =====================================================================
-        // --- SMART TAIWANESE 16-TILE MAHJONG AI ENGINE ---
-        // (Exact Shanten + Public-Info Ukeire + Value/Flush Heuristics + Defense)
+        // --- MASTER TAIWANESE 16-TILE MAHJONG AI ENGINE (v2) ---
+        // (Exact Shanten + 2-Ply Iishanten Lookahead + Wait/Tai EV +
+        //  Per-Opponent Flush/Suji/Kabe Defense + EV Call Evaluation)
         // =====================================================================
 
         const MahjongAI = (() => {
@@ -2299,7 +2310,7 @@
                 for (let m = 0; m <= 5; m++) {
                     if (best[m] >= 0) pairs.push([m, best[m]]);
                 }
-                if (suitMemo.size > 50000) suitMemo.clear();
+                if (suitMemo.size > 60000) suitMemo.clear();
                 suitMemo.set(key, pairs);
                 return pairs;
             }
@@ -2355,12 +2366,11 @@
                 return counts;
             }
 
-            // Build public visible tile counts (AI's own hand + all open sets + table discards — never peeks at hidden hands)
+            // Build public visible tile counts & per-opponent threat profiles (never peeks at hidden hands or opponents' 暗槓)
             function buildPublicInfo(state, playerIdx) {
                 const visible = new Int8Array(34);
                 const discardedSet = new Int8Array(34);
-                const recentDiscarded = new Int8Array(34);
-                const threatDiscards = new Int8Array(34);
+                const sameTurnSafe = new Int8Array(34);
 
                 const p = state.players[playerIdx];
                 for (let i = 0; i < p.tiles.length; i++) {
@@ -2368,25 +2378,89 @@
                     if (idx !== undefined) visible[idx]++;
                 }
 
+                const playableRem = state.wall ? getPlayableRemaining(state.wall) : 40;
+                const lateFactor = Math.max(0, Math.min(1, (32 - playableRem) / 26));
+                const opponents = [];
                 let maxOppOpenMelds = 0;
+                let maxThreat = 0;
+                let totalThreat = 0;
+
                 for (let pi = 0; pi < state.players.length; pi++) {
                     const pl = state.players[pi];
-                    if (pi !== playerIdx && pl.openSets.length > maxOppOpenMelds) {
-                        maxOppOpenMelds = pl.openSets.length;
-                    }
+                    const oppSuitMelds = [0, 0, 0];
+                    let oppHonorMelds = 0;
+
                     for (let s = 0; s < pl.openSets.length; s++) {
                         const set = pl.openSets[s];
+                        const concealed = isConcealedKongSet(set);
+                        // Fair play: never peek inside opponents' concealed Kongs!
+                        if (pi !== playerIdx && concealed) continue;
                         for (let t = 0; t < set.length; t++) {
                             const idx = KEY_TO_IDX[set[t].key];
                             if (idx !== undefined) visible[idx]++;
                         }
-                    }
-                    if (pi !== playerIdx && pl.openSets.length >= 2) {
-                        for (let d = 0; d < pl.discards.length; d++) {
-                            const idx = KEY_TO_IDX[pl.discards[d].key];
-                            if (idx !== undefined) threatDiscards[idx] = 1;
+                        if (pi !== playerIdx && set.length > 0) {
+                            const idx0 = KEY_TO_IDX[set[0].key];
+                            if (idx0 !== undefined) {
+                                if (idx0 < 27) oppSuitMelds[Math.floor(idx0 / 9)]++;
+                                else oppHonorMelds++;
+                            }
                         }
                     }
+
+                    if (pi === playerIdx) continue;
+
+                    const meldCount = pl.openSets.length;
+                    if (meldCount > maxOppOpenMelds) maxOppOpenMelds = meldCount;
+
+                    const genbutsu = new Int8Array(34);
+                    let lateMiddleDiscards = 0;
+                    const recentSuitDiscards = [0, 0, 0];
+                    const dLen = pl.discards.length;
+                    for (let d = 0; d < dLen; d++) {
+                        const idx = KEY_TO_IDX[pl.discards[d].key];
+                        if (idx === undefined) continue;
+                        genbutsu[idx] = 1;
+                        if (d >= dLen - 4) {
+                            if (idx < 27) {
+                                const rank = (idx % 9) + 1;
+                                if (rank >= 3 && rank <= 7) lateMiddleDiscards++;
+                                recentSuitDiscards[Math.floor(idx / 9)]++;
+                            }
+                        }
+                    }
+
+                    // Detect opponent Flush (混一色 / 清一色) when 2+ public melds share 1 suit
+                    let flushSuit = -1;
+                    const activeSuits = [];
+                    for (let s = 0; s < 3; s++) {
+                        if (oppSuitMelds[s] > 0) activeSuits.push(s);
+                    }
+                    if (activeSuits.length === 1 && (oppSuitMelds[activeSuits[0]] + oppHonorMelds >= 2) && recentSuitDiscards[activeSuits[0]] <= 1) {
+                        flushSuit = activeSuits[0];
+                    }
+
+                    const meldThreat =
+                        meldCount >= 4 ? 0.96 :
+                        meldCount === 3 ? 0.78 :
+                        meldCount === 2 ? 0.44 :
+                        meldCount === 1 ? 0.18 : 0.05;
+                    const tempoThreat = lateFactor * (0.28 + Math.min(0.45, lateMiddleDiscards * 0.14));
+                    const flushBoost = flushSuit !== -1 ? 0.16 : 0;
+                    const bankerMult = pi === state.banker ? 1.15 : 1.0;
+                    const threat = Math.min(1.0, (Math.max(meldThreat, tempoThreat) + (meldCount >= 2 ? lateFactor * 0.22 : 0) + flushBoost) * bankerMult);
+
+                    if (threat > maxThreat) maxThreat = threat;
+                    totalThreat += threat;
+
+                    opponents.push({
+                        seat: pi,
+                        isNext: pi === (playerIdx + 1) % 4,
+                        meldCount,
+                        genbutsu,
+                        flushSuit,
+                        threat
+                    });
                 }
 
                 const totalDiscards = state.discards.length;
@@ -2395,7 +2469,7 @@
                     if (idx !== undefined) {
                         visible[idx]++;
                         discardedSet[idx] = 1;
-                        if (i >= totalDiscards - 8) recentDiscarded[idx] = 1;
+                        if (i >= totalDiscards - 3) sameTurnSafe[idx] = 1;
                     }
                 }
 
@@ -2404,13 +2478,17 @@
                     remaining[i] = Math.max(0, 4 - visible[i]);
                 }
 
-                const playableRem = state.wall ? getPlayableRemaining(state.wall) : 40;
-                // Threat rises late in the round or when opponents show multiple open sets
-                const lateFactor = Math.max(0, Math.min(1, (36 - playableRem) / 30));
-                const meldFactor = maxOppOpenMelds >= 3 ? 0.9 : maxOppOpenMelds === 2 ? 0.5 : maxOppOpenMelds === 1 ? 0.2 : 0;
-                const threat = Math.min(1, lateFactor * 0.65 + meldFactor * 0.55);
-
-                return { visible, remaining, discardedSet, recentDiscarded, threatDiscards, playableRem, maxOppOpenMelds, threat };
+                return {
+                    visible,
+                    remaining,
+                    discardedSet,
+                    sameTurnSafe,
+                    playableRem,
+                    maxOppOpenMelds,
+                    opponents,
+                    maxThreat,
+                    totalThreat
+                };
             }
 
             function getValueHonorMask(state, playerIdx) {
@@ -2446,7 +2524,6 @@
                 if (suitTotals[1] > suitTotals[bestSuit]) bestSuit = 1;
                 if (suitTotals[2] > suitTotals[bestSuit]) bestSuit = 2;
 
-                // Ensure existing open sets don't already contain another number suit
                 let openHasOtherSuit = false;
                 for (let s = 0; s < player.openSets.length; s++) {
                     const idx = KEY_TO_IDX[player.openSets[s][0].key];
@@ -2461,70 +2538,115 @@
                 return { bestSuit, chasingFlush, chasingPureFlush };
             }
 
-            // Defensive danger score for discarding tile idx (0 = super safe, 12 = high risk)
+            // Per-opponent weighted defensive danger score for discarding tile idx (0 = completely safe, ~15+ = suicidal)
             function computeDanger(idx, pub) {
-                if (pub.threatDiscards[idx]) return 0.2; // Genbutsu against threatening opponent
-                if (pub.recentDiscarded[idx]) return 0.6; // Very recent table discard
+                let weightedDanger = 0;
+                let weightSum = 0;
 
-                let danger = 6.0;
-                if (idx >= 27) {
-                    // Honor tiles: safe once 2+ or 3+ copies are visible
-                    if (pub.visible[idx] >= 3) return 0.4;
-                    if (pub.visible[idx] === 2) danger = 2.0;
-                    else if (pub.discardedSet[idx]) danger = 2.6;
-                    else danger = 5.5;
-                } else {
-                    const suitBase = Math.floor(idx / 9) * 9;
-                    const rank = (idx % 9) + 1; // 1..9
+                for (let o = 0; o < pub.opponents.length; o++) {
+                    const opp = pub.opponents[o];
+                    const w = 0.25 + opp.threat * 1.4;
+                    weightSum += w;
 
-                    // Base risk by tile rank (middle 4,5,6 are most dangerous, terminals 1,9 safest)
-                    if (rank === 1 || rank === 9) danger = 3.2;
-                    else if (rank === 2 || rank === 8) danger = 5.2;
-                    else if (rank === 3 || rank === 7) danger = 7.4;
-                    else danger = 9.0;
+                    // 100% Genbutsu (現物) against this opponent
+                    if (opp.genbutsu[idx]) continue;
 
-                    if (pub.discardedSet[idx]) danger *= 0.45;
+                    let d;
+                    if (idx >= 27) {
+                        if (pub.visible[idx] >= 3) d = 0.25;
+                        else if (pub.visible[idx] === 2) d = 1.6;
+                        else if (pub.visible[idx] === 1) d = 3.8;
+                        else d = 6.2; // Unseen raw honor
+                        if (opp.flushSuit !== -1 && pub.visible[idx] <= 1) d *= 1.45;
+                    } else {
+                        const suit = Math.floor(idx / 9);
+                        const suitBase = suit * 9;
+                        const rank = (idx % 9) + 1;
 
-                    // Suji (筋牌) safety reduction
-                    if (rank === 1 && pub.discardedSet[suitBase + 3]) danger *= 0.65;
-                    if (rank === 2 && pub.discardedSet[suitBase + 4]) danger *= 0.7;
-                    if (rank === 3 && pub.discardedSet[suitBase + 5]) danger *= 0.72;
-                    if (rank === 7 && pub.discardedSet[suitBase + 3]) danger *= 0.72;
-                    if (rank === 8 && pub.discardedSet[suitBase + 4]) danger *= 0.7;
-                    if (rank === 9 && pub.discardedSet[suitBase + 5]) danger *= 0.65;
+                        if (rank === 1 || rank === 9) d = 2.8;
+                        else if (rank === 2 || rank === 8) d = 4.8;
+                        else if (rank === 3 || rank === 7) d = 7.2;
+                        else d = 8.8;
 
-                    // Kabe (絕壁) safety reduction when 4 copies of adjacent tile are visible
-                    if (rank === 1 && pub.visible[suitBase + 1] >= 4) danger *= 0.45;
-                    if (rank === 2 && pub.visible[suitBase + 2] >= 4) danger *= 0.55;
-                    if (rank === 8 && pub.visible[suitBase + 6] >= 4) danger *= 0.55;
-                    if (rank === 9 && pub.visible[suitBase + 7] >= 4) danger *= 0.45;
+                        // Per-opponent Suji (筋牌) safety
+                        if (rank === 1 && opp.genbutsu[suitBase + 3]) d *= 0.48;
+                        else if (rank === 2 && opp.genbutsu[suitBase + 4]) d *= 0.56;
+                        else if (rank === 3 && opp.genbutsu[suitBase + 5]) d *= 0.62;
+                        else if (rank === 4) {
+                            const s1 = opp.genbutsu[suitBase + 0];
+                            const s7 = opp.genbutsu[suitBase + 6];
+                            if (s1 && s7) d *= 0.42;
+                            else if (s1 || s7) d *= 0.74;
+                        } else if (rank === 5) {
+                            const s2 = opp.genbutsu[suitBase + 1];
+                            const s8 = opp.genbutsu[suitBase + 7];
+                            if (s2 && s8) d *= 0.44;
+                            else if (s2 || s8) d *= 0.76;
+                        } else if (rank === 6) {
+                            const s3 = opp.genbutsu[suitBase + 2];
+                            const s9 = opp.genbutsu[suitBase + 8];
+                            if (s3 && s9) d *= 0.42;
+                            else if (s3 || s9) d *= 0.74;
+                        } else if (rank === 7 && opp.genbutsu[suitBase + 3]) d *= 0.62;
+                        else if (rank === 8 && opp.genbutsu[suitBase + 4]) d *= 0.56;
+                        else if (rank === 9 && opp.genbutsu[suitBase + 5]) d *= 0.48;
 
-                    if (pub.visible[idx] >= 3) danger *= 0.55;
+                        // Kabe (絕壁, 4 visible) & One-Chance (單機會, 3 visible)
+                        if (rank === 1) {
+                            if (pub.visible[suitBase + 1] >= 4) d *= 0.30;
+                            else if (pub.visible[suitBase + 1] === 3) d *= 0.65;
+                            if (pub.visible[suitBase + 2] >= 4) d *= 0.58;
+                        } else if (rank === 2) {
+                            if (pub.visible[suitBase + 2] >= 4) d *= 0.42;
+                            else if (pub.visible[suitBase + 2] === 3) d *= 0.72;
+                        } else if (rank === 8) {
+                            if (pub.visible[suitBase + 6] >= 4) d *= 0.42;
+                            else if (pub.visible[suitBase + 6] === 3) d *= 0.72;
+                        } else if (rank === 9) {
+                            if (pub.visible[suitBase + 7] >= 4) d *= 0.30;
+                            else if (pub.visible[suitBase + 7] === 3) d *= 0.65;
+                            if (pub.visible[suitBase + 6] >= 4) d *= 0.58;
+                        }
+
+                        if (pub.visible[idx] >= 3) d *= 0.48;
+
+                        // Opponent Flush (染手) danger multiplier
+                        if (opp.flushSuit === suit) {
+                            d *= 2.25;
+                        } else if (opp.flushSuit !== -1) {
+                            d *= 0.35; // Off-suit against a flush chaser is much safer!
+                        }
+
+                        // Avoid feeding live middle tiles to an aggressive next-seat caller (下家盯牌)
+                        if (opp.isNext && opp.meldCount >= 2 && rank >= 3 && rank <= 7 && pub.visible[idx] <= 1) {
+                            d += 1.4;
+                        }
+                    }
+
+                    if (pub.sameTurnSafe[idx]) d *= 0.35;
+                    weightedDanger += d * w;
                 }
-                return danger;
+
+                return weightSum > 0 ? (weightedDanger / weightSum) : 0;
             }
 
-            // Compute ukeire (total remaining tiles that reduce shanten) for a 3k+1 hand
+            // Fast ukeire computation for a 3k+1 hand
             function computeUkeire(counts, openMeldCount, currentShanten, remaining) {
                 let ukeire = 0;
                 let waitTypes = 0;
                 for (let k = 0; k < 34; k++) {
                     if (remaining[k] <= 0) continue;
-                    // Quick relevance prune for isolated honors or far suits when shanten > 0
-                    if (currentShanten > 0) {
-                        if (k >= 27) {
-                            if (counts[k] === 0) continue;
-                        } else {
-                            const suitBase = Math.floor(k / 9) * 9;
-                            const r = k % 9;
-                            const hasNear =
-                                counts[k] > 0 ||
-                                (r > 0 && counts[k - 1] > 0) ||
-                                (r < 8 && counts[k + 1] > 0) ||
-                                (r > 1 && counts[k - 2] > 0) ||
-                                (r < 7 && counts[k + 2] > 0);
-                            if (!hasNear) continue;
-                        }
+                    if (k >= 27) {
+                        if (counts[k] === 0 && currentShanten > 0) continue;
+                    } else if (currentShanten > 0) {
+                        const r = k % 9;
+                        if (
+                            counts[k] === 0 &&
+                            (r === 0 || counts[k - 1] === 0) &&
+                            (r === 8 || counts[k + 1] === 0) &&
+                            (r <= 1 || counts[k - 2] === 0) &&
+                            (r >= 7 || counts[k + 2] === 0)
+                        ) continue;
                     }
                     counts[k]++;
                     const nextSh = computeShantenCounts(counts, openMeldCount);
@@ -2537,13 +2659,152 @@
                 return { ukeire, waitTypes };
             }
 
+            // Exact Tenpai wait evaluation: live wins + Ron likelihood (terminals/honors/suji)
+            function evaluateTenpaiQuality(counts, openMeldCount, pub) {
+                let ukeire = 0;
+                let waitTypes = 0;
+                let waitQuality = 0;
+                for (let k = 0; k < 34; k++) {
+                    if (pub.remaining[k] <= 0) continue;
+                    counts[k]++;
+                    const nextSh = computeShantenCounts(counts, openMeldCount);
+                    counts[k]--;
+                    if (nextSh < 0) {
+                        const rem = pub.remaining[k];
+                        ukeire += rem;
+                        waitTypes++;
+                        // Terminals, honors, and suji tiles are discarded by opponents far more readily than live 4-5-6
+                        let ronEase = 1.0;
+                        if (k >= 27) {
+                            ronEase = pub.discardedSet[k] ? 1.45 : 1.25;
+                        } else {
+                            const rank = (k % 9) + 1;
+                            if (rank === 1 || rank === 9) ronEase = 1.32;
+                            else if (rank === 2 || rank === 8) ronEase = 1.15;
+                            else if (rank === 3 || rank === 7) ronEase = 1.02;
+                            else ronEase = 0.92;
+                            if (pub.discardedSet[k]) ronEase += 0.12;
+                        }
+                        waitQuality += rem * ronEase;
+                    }
+                }
+                return { ukeire, waitTypes, waitQuality };
+            }
+
+            // True 2-Ply Iishanten Lookahead: measures expected resulting Tenpai wait count after drawing each advancing tile!
+            function evaluateIishantenTwoPly(counts, openMeldCount, remaining) {
+                let ukeire = 0;
+                let waitTypes = 0;
+                let twoPlyPower = 0;
+
+                for (let k = 0; k < 34; k++) {
+                    const remK = remaining[k];
+                    if (remK <= 0) continue;
+                    if (k >= 27) {
+                        if (counts[k] === 0) continue;
+                    } else {
+                        const r = k % 9;
+                        if (
+                            counts[k] === 0 &&
+                            (r === 0 || counts[k - 1] === 0) &&
+                            (r === 8 || counts[k + 1] === 0) &&
+                            (r <= 1 || counts[k - 2] === 0) &&
+                            (r >= 7 || counts[k + 2] === 0)
+                        ) continue;
+                    }
+
+                    counts[k]++;
+                    const nextSh = computeShantenCounts(counts, openMeldCount);
+                    if (nextSh === 0) {
+                        ukeire += remK;
+                        waitTypes++;
+                        remaining[k]--;
+                        let bestTenpaiWaits = 0;
+                        for (let d2 = 0; d2 < 34; d2++) {
+                            if (counts[d2] <= 0 || d2 === k) continue;
+                            counts[d2]--;
+                            if (computeShantenCounts(counts, openMeldCount) === 0) {
+                                let wCount = 0;
+                                for (let w = 0; w < 34; w++) {
+                                    if (remaining[w] <= 0) continue;
+                                    if (w >= 27) {
+                                        if (counts[w] === 0) continue;
+                                    } else {
+                                        const rw = w % 9;
+                                        if (
+                                            counts[w] === 0 &&
+                                            (rw === 0 || counts[w - 1] === 0) &&
+                                            (rw === 8 || counts[w + 1] === 0) &&
+                                            (rw <= 1 || counts[w - 2] === 0) &&
+                                            (rw >= 7 || counts[w + 2] === 0)
+                                        ) continue;
+                                    }
+                                    counts[w]++;
+                                    if (computeShantenCounts(counts, openMeldCount) < 0) {
+                                        wCount += remaining[w];
+                                    }
+                                    counts[w]--;
+                                }
+                                if (wCount > bestTenpaiWaits) bestTenpaiWaits = wCount;
+                            }
+                            counts[d2]++;
+                        }
+                        remaining[k]++;
+                        twoPlyPower += remK * (2.5 + Math.min(12, bestTenpaiWaits) * 1.15);
+                    }
+                    counts[k]--;
+                }
+
+                return { ukeire, waitTypes, twoPlyPower };
+            }
+
+            // Estimate structural Tai upside of the current 3k+1 hand (門清 / 役牌 / 暗刻 / 染手 / 碰碰胡)
+            function estimateHandValue(counts, player, valueHonors, flush) {
+                let tai = 0;
+                const isMenQing = !hasPublicOpenSet(player.openSets);
+                if (isMenQing) tai += 1.2;
+
+                let concealedTrips = 0;
+                let totalTripsAndPairs = player.openSets.length;
+                for (let i = 0; i < 34; i++) {
+                    if (counts[i] >= 3) {
+                        concealedTrips++;
+                        totalTripsAndPairs++;
+                        if (i >= 27 && valueHonors[i] === 1) tai += 1.0;
+                    } else if (counts[i] === 2) {
+                        totalTripsAndPairs++;
+                        if (i >= 27 && valueHonors[i] === 1) tai += 0.35;
+                    }
+                }
+                for (let s = 0; s < player.openSets.length; s++) {
+                    const set = player.openSets[s];
+                    if (isConcealedKongSet(set)) concealedTrips++;
+                    if (set.length >= 3 && set[0].key === set[1].key) {
+                        const idx = KEY_TO_IDX[set[0].key];
+                        if (idx !== undefined && idx >= 27 && valueHonors[idx] === 1) tai += 1.0;
+                    }
+                }
+
+                if (concealedTrips >= 4) tai += 4.0;
+                else if (concealedTrips === 3) tai += 1.8;
+                else if (concealedTrips === 2) tai += 0.5;
+
+                if (flush.chasingPureFlush) tai += 4.5;
+                else if (flush.chasingFlush) tai += 2.5;
+
+                const openHasSeq = player.openSets.some(set => set.length >= 2 && set[0].key !== set[1].key);
+                if (!openHasSeq && totalTripsAndPairs >= 5) tai += 2.2;
+
+                return tai;
+            }
+
             // Core evaluator: given counts (3k+2 tiles), return best discard idx + metrics
             function evaluateBestDiscardFromCounts(counts, openMeldCount, state, playerIdx, pub) {
                 const player = state.players[playerIdx];
                 const valueHonors = getValueHonorMask(state, playerIdx);
                 const flush = getFlushProfile(player);
 
-                // First pass: shanten after each unique discard
+                // First pass: exact shanten after each unique discard
                 const candidates = [];
                 let minShanten = 99;
                 for (let d = 0; d < 34; d++) {
@@ -2555,7 +2816,6 @@
                     candidates.push({ idx: d, sh });
                 }
 
-                // Check if pursuing 碰碰胡 (all triplets)
                 const openHasSeq = player.openSets.some(set => set.length >= 2 && set[0].key !== set[1].key);
                 let pairOrTripCount = 0;
                 for (let i = 0; i < 34; i++) {
@@ -2563,41 +2823,61 @@
                 }
                 const chasingToitoi = !openHasSeq && (pairOrTripCount + player.openSets.length >= 5);
 
-                // Second pass: full scoring for candidates within minShanten + 1
+                // True late-game fold ONLY when genuinely hopeless and facing high-threat opponent
+                const foldPressure =
+                    (minShanten >= 3 && pub.playableRem <= 20 && pub.maxThreat >= 0.65) ||
+                    (minShanten >= 2 && pub.playableRem <= 12 && pub.maxThreat >= 0.72);
+
                 let bestCand = null;
                 let bestScore = -1e9;
 
                 for (let i = 0; i < candidates.length; i++) {
                     const c = candidates[i];
-                    if (c.sh > minShanten + 1) continue;
+                    if (c.sh > minShanten + (foldPressure ? 2 : 1)) continue;
 
                     counts[c.idx]--;
-                    const { ukeire, waitTypes } = computeUkeire(counts, openMeldCount, c.sh, pub.remaining);
+                    let ukeire = 0;
+                    let waitTypes = 0;
+                    // Strict shanten tier separation (-1000 per shanten) so 2-ply lookahead never overrides entering live Tenpai!
+                    let score = -c.sh * 1000;
 
-                    // Base score: strongly reward lower shanten & higher ukeire (牌效優先)
-                    let score = -c.sh * 160 + ukeire * 8.5 + waitTypes * 2.0;
-
-                    // Extra reward for strong Tenpai (avoid dead 0-ukeire waits!)
                     if (c.sh === 0) {
-                        if (ukeire === 0) score -= 140;
-                        else score += 35 + ukeire * 3.0;
+                        const tq = evaluateTenpaiQuality(counts, openMeldCount, pub);
+                        ukeire = tq.ukeire;
+                        waitTypes = tq.waitTypes;
+                        const taiEst = estimateHandValue(counts, player, valueHonors, flush);
+                        if (ukeire === 0) {
+                            score -= 1300; // Drop back to live 1-shanten instead of dead 0-tile Tenpai
+                        } else {
+                            score += 120 + ukeire * 24.0 + tq.waitQuality * 12.0 + waitTypes * 15.0 + taiEst * 14.0;
+                        }
+                    } else if (c.sh === 1 && minShanten <= 1) {
+                        // Iishanten: true 2-ply lookahead (chooses 好型兩面聽 over 愚型嵌張/邊張!)
+                        const tp = evaluateIishantenTwoPly(counts, openMeldCount, pub.remaining);
+                        ukeire = tp.ukeire;
+                        waitTypes = tp.waitTypes;
+                        const taiEst = estimateHandValue(counts, player, valueHonors, flush);
+                        score += tp.twoPlyPower * 0.85 + ukeire * 6.5 + waitTypes * 4.0 + taiEst * 8.0;
+                    } else {
+                        const uq = computeUkeire(counts, openMeldCount, c.sh, pub.remaining);
+                        ukeire = uq.ukeire;
+                        waitTypes = uq.waitTypes;
+                        const taiEst = estimateHandValue(counts, player, valueHonors, flush);
+                        score += ukeire * 12.0 + waitTypes * 3.0 + taiEst * 6.0;
                     }
 
-                    // Tile shape & value heuristics
+                    // Tile shape & efficiency tiebreakers
                     const remInHand = counts[c.idx];
                     if (c.idx >= 27) {
                         const isVal = valueHonors[c.idx] === 1;
                         if (remInHand === 0) {
-                            // Isolated honor: discard non-value winds first!
-                            if (!isVal) score += 14;
-                            else score += pub.playableRem < 36 ? 7 : 1;
-                            if (pub.remaining[c.idx] === 0) score += 8; // Dead honor
+                            if (!isVal) score += 18;
+                            else score += pub.playableRem < 34 ? 8 : 2;
+                            if (pub.remaining[c.idx] === 0) score += 12;
                         } else if (remInHand === 1) {
-                            // Breaking a pair of honors
-                            score -= isVal ? 20 : 6;
+                            score -= isVal ? 22 : 7;
                         } else if (remInHand === 2) {
-                            // Breaking a triplet of honors
-                            score -= isVal ? 40 : 22;
+                            score -= isVal ? 48 : 24;
                         }
                     } else {
                         const rank = (c.idx % 9) + 1;
@@ -2606,46 +2886,41 @@
                         const adj1 = (r > 0 ? counts[c.idx - 1] : 0) + (r < 8 ? counts[c.idx + 1] : 0);
                         const adj2 = (r > 1 ? counts[c.idx - 2] : 0) + (r < 7 ? counts[c.idx + 2] : 0);
 
-                        // Prefer shedding isolated terminals over connected middle tiles
                         if (remInHand === 0 && adj1 === 0 && adj2 === 0) {
-                            if (rank === 1 || rank === 9) score += 9;
-                            else if (rank === 2 || rank === 8) score += 5;
+                            if (rank === 1 || rank === 9) score += 12;
+                            else if (rank === 2 || rank === 8) score += 6.5;
                             else score += 1.5;
                         } else {
-                            // Preserve strong middle connectivity (好型靠張)
-                            score -= adj1 * 2.5 + adj2 * 1.0;
-                            if (rank >= 3 && rank <= 7) score -= 1.5;
+                            score -= adj1 * 3.2 + adj2 * 1.3;
+                            if (rank >= 3 && rank <= 7) score -= 2.0;
                         }
 
-                        // Flush pursuit bonus (清一色 / 混一色)
                         if (flush.chasingFlush && suitIdx !== flush.bestSuit) {
-                            score += 15;
+                            score += 18;
                         }
                     }
 
-                    // Pure flush bonus for shedding honors
                     if (flush.chasingPureFlush && c.idx >= 27) {
-                        score += 12;
+                        score += 14;
                     }
 
-                    // All-triplets (碰碰胡) bonus: prefer discarding singles over pairs
                     if (chasingToitoi) {
-                        if (remInHand === 0) score += 8;
-                        else score -= 9;
+                        if (remInHand === 0) score += 10;
+                        else score -= 11;
                     }
 
-                    // Defensive safety weighting (攻守平衡：前期牌效優先，殘局且對手副露多時加強防守)
+                    // Calibrated Push-Fold Defense: breaks ties cleanly & dodges lethal tiles without stalling own winning speed
                     const danger = computeDanger(c.idx, pub);
-                    let safetyWeight = 0.35;
-                    if (c.sh === 0) {
-                        safetyWeight = 0.3 + 0.4 * pub.threat;
+                    let safetyWeight;
+                    if (c.sh === 0 && ukeire >= 2) {
+                        safetyWeight = 0.6 + 1.4 * pub.maxThreat;
                     } else if (c.sh === 1) {
-                        safetyWeight = 0.5 + 0.9 * pub.threat;
-                    } else if (pub.playableRem <= 18 && (pub.maxOppOpenMelds >= 2 || c.sh >= 3)) {
-                        // True late-game fold mode when far from Tenpai
-                        safetyWeight = 2.8 + 4.0 * pub.threat;
+                        safetyWeight = 1.2 + 3.2 * pub.maxThreat;
+                    } else if (foldPressure) {
+                        // True late-game fold (ベタオリ): strongly outweighs distant hand shanten
+                        safetyWeight = 95.0 + 140.0 * pub.maxThreat;
                     } else {
-                        safetyWeight = 0.55 + 1.1 * pub.threat;
+                        safetyWeight = 1.5 + 4.2 * pub.maxThreat;
                     }
                     score -= danger * safetyWeight;
 
@@ -2653,11 +2928,11 @@
 
                     if (score > bestScore) {
                         bestScore = score;
-                        bestCand = { idx: c.idx, shanten: c.sh, ukeire, score };
+                        bestCand = { idx: c.idx, shanten: c.sh, ukeire, danger, score };
                     }
                 }
 
-                return bestCand || { idx: candidates[0].idx, shanten: minShanten, ukeire: 0, score: 0 };
+                return bestCand || { idx: candidates[0].idx, shanten: minShanten, ukeire: 0, danger: 0, score: 0 };
             }
 
             // Public API 1: Choose best discard tile for AI
@@ -2681,7 +2956,8 @@
                 if (kongs.length === 0) return null;
 
                 const counts = tilesToCounts(player.tiles);
-                const shBefore = computeShantenCounts(counts, player.openSets.length);
+                const pub = buildPublicInfo(state, playerIdx);
+                const bestBefore = evaluateBestDiscardFromCounts(counts, player.openSets.length, state, playerIdx, pub);
 
                 for (let i = 0; i < kongs.length; i++) {
                     const k = kongs[i];
@@ -2691,13 +2967,25 @@
                     if (k.kongType === 'AN_GANG') {
                         counts[idx] -= 4;
                         const shAfter = computeShantenCounts(counts, player.openSets.length + 1);
+                        const uqAfter = computeUkeire(counts, player.openSets.length + 1, shAfter, pub.remaining);
                         counts[idx] += 4;
-                        if (shAfter <= shBefore) return k;
+                        if (
+                            shAfter <= bestBefore.shanten &&
+                            (shAfter > 0 || uqAfter.ukeire >= Math.max(2, bestBefore.ukeire * 0.65))
+                        ) {
+                            return k;
+                        }
                     } else if (k.kongType === 'BU_GANG') {
                         counts[idx] -= 1;
                         const shAfter = computeShantenCounts(counts, player.openSets.length);
+                        const uqAfter = computeUkeire(counts, player.openSets.length, shAfter, pub.remaining);
                         counts[idx] += 1;
-                        if (shAfter <= shBefore) return k;
+                        if (
+                            shAfter <= bestBefore.shanten &&
+                            (shAfter > 0 || uqAfter.ukeire >= Math.max(2, bestBefore.ukeire * 0.7))
+                        ) {
+                            return k;
+                        }
                     }
                 }
                 return null;
@@ -2709,7 +2997,6 @@
                 const dIdx = KEY_TO_IDX[discard.key];
                 if (dIdx === undefined) return null;
 
-                // Counter-clockwise seat order starting from next player after discarder
                 const order = [];
                 for (let step = 1; step <= 3; step++) {
                     const seat = (discardPlayerIdx + step) % 4;
@@ -2737,14 +3024,21 @@
                     const valueHonors = getValueHonorMask(state, seat);
                     const isValueHonor = valueHonors[dIdx] === 1;
                     const flush = getFlushProfile(p);
+                    const isMenQing = !hasPublicOpenSet(p.openSets);
                     const shBefore = computeShantenCounts(counts, p.openSets.length);
+                    const uqBefore = computeUkeire(counts, p.openSets.length, shBefore, pub.remaining);
 
                     // Evaluate MING_GANG first if 3 in hand
                     if (counts[dIdx] === 3 && playableRem > 2) {
                         counts[dIdx] -= 3;
                         const shAfterKong = computeShantenCounts(counts, p.openSets.length + 1);
+                        const uqAfterKong = computeUkeire(counts, p.openSets.length + 1, shAfterKong, pub.remaining);
                         counts[dIdx] += 3;
-                        if (shAfterKong <= shBefore && (isValueHonor || p.openSets.length > 0 || shAfterKong <= 2)) {
+                        if (
+                            shAfterKong <= shBefore &&
+                            uqAfterKong.ukeire >= Math.max(2, uqBefore.ukeire * 0.6) &&
+                            (isValueHonor || !isMenQing || shAfterKong <= 2)
+                        ) {
                             return {
                                 playerIdx: seat,
                                 action: { type: 'KONG', kongType: 'MING_GANG', targetTile: discard }
@@ -2752,10 +3046,12 @@
                         }
                     }
 
-                    // Evaluate PON
+                    // Evaluate PON (Taiwanese 16-tile: prioritize speed to Tenpai while dodging dead waits & suicidal discards)
                     counts[dIdx] -= 2;
                     const afterPon = evaluateBestDiscardFromCounts(counts, p.openSets.length + 1, state, seat, pub);
                     counts[dIdx] += 2;
+
+                    if (afterPon.shanten >= 2 && pub.playableRem <= 16 && pub.maxThreat >= 0.72 && afterPon.danger >= 7.5) continue;
 
                     const openHasSeq = p.openSets.some(set => set.length >= 2 && set[0].key !== set[1].key);
                     let pairCount = 0;
@@ -2763,11 +3059,18 @@
                     const chasingToitoi = !openHasSeq && (pairCount + p.openSets.length >= 5);
                     const fitsFlush = flush.chasingFlush && (dIdx >= 27 || Math.floor(dIdx / 9) === flush.bestSuit);
 
-                    // In Taiwanese 16-tile Mahjong, speeding up Shanten via PON is very strong as long as ukeire stays healthy
-                    const shouldPon =
-                        (afterPon.shanten < shBefore && ((afterPon.shanten === 0 && afterPon.ukeire > 0) || afterPon.ukeire >= 4)) ||
-                        (isValueHonor && afterPon.shanten <= shBefore && afterPon.ukeire > 0) ||
-                        ((chasingToitoi || fitsFlush) && afterPon.shanten <= shBefore && afterPon.ukeire >= 4);
+                    let shouldPon = false;
+                    if (afterPon.shanten === 0 && afterPon.ukeire > 0) {
+                        // Entering live Tenpai via PON: only pass if it ruins a massive concealed 1-shanten for 1 dead-ish wait early
+                        shouldPon = afterPon.ukeire >= 2 || playableRem <= 26 || !isMenQing || uqBefore.ukeire < 14;
+                    } else if (isValueHonor && afterPon.shanten <= shBefore && afterPon.ukeire > 0) {
+                        shouldPon = true;
+                    } else if ((chasingToitoi || fitsFlush) && afterPon.shanten <= shBefore && afterPon.ukeire >= 4) {
+                        shouldPon = true;
+                    } else if (afterPon.shanten < shBefore && afterPon.ukeire >= 4) {
+                        // Speeding up shanten in Taiwanese 16-tile Mahjong is strongly +EV
+                        shouldPon = true;
+                    }
 
                     if (shouldPon) {
                         return { playerIdx: seat, action: { type: 'PON', targetTile: discard } };
@@ -2782,7 +3085,9 @@
                     if (chiOpts.length > 0) {
                         const counts = tilesToCounts(p.tiles);
                         const pub = buildPublicInfo(state, nextSeat);
+                        const isMenQing = !hasPublicOpenSet(p.openSets);
                         const shBefore = computeShantenCounts(counts, p.openSets.length);
+                        const uqBefore = computeUkeire(counts, p.openSets.length, shBefore, pub.remaining);
                         const flush = getFlushProfile(p);
                         const dSuit = dIdx < 27 ? Math.floor(dIdx / 9) : -1;
 
@@ -2802,21 +3107,28 @@
                             if (
                                 !bestChi ||
                                 afterChi.shanten < bestChi.shanten ||
-                                (afterChi.shanten === bestChi.shanten && afterChi.ukeire > bestChi.ukeire)
+                                (afterChi.shanten === bestChi.shanten && afterChi.score > bestChi.score)
                             ) {
                                 bestChi = { opt, ...afterChi };
                             }
                         }
 
                         if (bestChi && bestChi.shanten < shBefore && bestChi.ukeire > 0) {
+                            if (bestChi.shanten >= 2 && pub.playableRem <= 16 && pub.maxThreat >= 0.72 && bestChi.danger >= 7.5) {
+                                return null;
+                            }
                             const fitsFlush = flush.chasingFlush && dSuit === flush.bestSuit;
-                            // Taiwanese 16-tile Mahjong: Chi whenever it strictly advances Shanten with healthy ukeire
-                            const shouldChi =
-                                bestChi.shanten <= 1 ||
-                                p.openSets.length > 0 ||
-                                fitsFlush ||
-                                bestChi.ukeire >= 8 ||
-                                playableRem <= 42;
+                            let shouldChi = false;
+
+                            if (bestChi.shanten === 0) {
+                                // Calling Chi straight into live Tenpai
+                                shouldChi = bestChi.ukeire >= 2 || playableRem <= 28 || !isMenQing || uqBefore.ukeire < 14;
+                            } else if (bestChi.shanten === 1) {
+                                shouldChi = bestChi.ukeire >= 5 || !isMenQing || fitsFlush || playableRem <= 34;
+                            } else {
+                                // Early/mid shanten reduction: keep Taiwanese 16-tile tempo fast without ruining ukeire
+                                shouldChi = !isMenQing || fitsFlush || bestChi.ukeire >= 8 || playableRem <= 46;
+                            }
 
                             if (shouldChi) {
                                 return {
@@ -3329,13 +3641,28 @@
                                         })}
                                     </div>
                                 )}
-                                {player.openSets.map((set, si) => (
-                                    <div key={si} className={`flex ${isSide ? 'flex-col' : 'flex-row'} bg-black/25 p-[0.35vh] rounded-lg`}>
-                                        {set.map((t, ti) => (
-                                            <Tile key={t.uid ?? ti} tile={t} size={exposedTileSize} isHorizontal={isSide} />
-                                        ))}
-                                    </div>
-                                ))}
+                                {player.openSets.map((set, si) => {
+                                    const isAnGang = isConcealedKongSet(set);
+                                    return (
+                                        <div
+                                            key={si}
+                                            className={`relative flex ${isSide ? 'flex-col' : 'flex-row'} p-[0.35vh] rounded-lg ${isAnGang ? 'bg-indigo-950/60 border border-amber-300/45' : 'bg-black/25'}`}
+                                            title={isAnGang ? (isHuman ? `暗槓（${getTileLabel(set[0].key)}）· 不破門清` : '他家暗槓（不公開牌面）') : undefined}
+                                        >
+                                            {set.map((t, ti) => {
+                                                const hideTile = isAnGang && (!isHuman || ti === 0 || ti === 3);
+                                                return (
+                                                    <Tile key={t.uid ?? ti} tile={t} size={exposedTileSize} hidden={hideTile} isHorizontal={isSide} />
+                                                );
+                                            })}
+                                            {isAnGang && (
+                                                <span className="absolute -top-[1.1vh] left-1/2 -translate-x-1/2 px-1 py-[0.5px] rounded bg-indigo-700 border border-amber-300/70 text-amber-200 text-[9px] font-black leading-none shadow pointer-events-none whitespace-nowrap z-10">
+                                                    {isHuman ? '暗槓' : '暗'}
+                                                </span>
+                                            )}
+                                        </div>
+                                    );
+                                })}
                             </div>
                         )}
 
@@ -3503,13 +3830,14 @@
                             key={i}
                             onClick={() => onAction(act)}
                             className={`
-                                touch-target px-[3.2vh] py-[1.6vh] rounded-xl font-bold text-white shadow-xl transition-transform hover:scale-105 active:scale-95 border-2 border-white/25
+                                touch-target px-[3.2vh] py-[1.6vh] rounded-xl font-bold text-white shadow-xl transition-transform hover:scale-105 active:scale-95 border-2
                                 flex flex-col items-center
-                                ${act.type === 'HU' ? 'bg-gradient-to-b from-red-500 to-red-700' :
-                                    act.type === 'PON' ? 'bg-gradient-to-b from-blue-500 to-blue-700' :
-                                        act.type === 'CHI' ? 'bg-gradient-to-b from-green-500 to-green-700' :
-                                            act.type === 'KONG' ? 'bg-gradient-to-b from-purple-500 to-purple-700' :
-                                                'bg-gray-500'}
+                                ${act.type === 'HU' ? 'bg-gradient-to-b from-red-500 to-red-700 border-white/25' :
+                                    act.type === 'PON' ? 'bg-gradient-to-b from-blue-500 to-blue-700 border-white/25' :
+                                        act.type === 'CHI' ? 'bg-gradient-to-b from-green-500 to-green-700 border-white/25' :
+                                            act.kongType === 'AN_GANG' ? 'bg-gradient-to-b from-indigo-500 to-purple-800 border-amber-300/75' :
+                                                act.type === 'KONG' ? 'bg-gradient-to-b from-purple-500 to-purple-700 border-white/25' :
+                                                    'bg-gray-500 border-white/25'}
                             `}
                         >
                             <span className="text-[2.2vh]">{act.label || act.type}</span>
@@ -3662,15 +3990,19 @@
                                         ))}
                                     </div>
                                 )}
-                                {player.openSets.map((set, si) => (
-                                    <div key={si} className="flex items-center gap-[1px] bg-black/25 px-1 py-0.5 rounded">
-                                        {set.map((t, ti) => (
-                                            <div key={t.uid ?? ti} className="w-[18px] h-[25px] shrink-0">
-                                                <PortraitTileImg tileKey={t.key} />
-                                            </div>
-                                        ))}
-                                    </div>
-                                ))}
+                                {player.openSets.map((set, si) => {
+                                    const isAnGang = isConcealedKongSet(set);
+                                    return (
+                                        <div key={si} className={`flex items-center gap-[1px] px-1 py-0.5 rounded ${isAnGang ? 'bg-indigo-950/65 border border-amber-300/45' : 'bg-black/25'}`}>
+                                            {set.map((t, ti) => (
+                                                <div key={t.uid ?? ti} className="w-[18px] h-[25px] shrink-0">
+                                                    <PortraitTileImg tileKey={t.key} hidden={isAnGang} />
+                                                </div>
+                                            ))}
+                                            {isAnGang && <span className="text-[8px] font-black text-amber-200 ml-0.5">暗</span>}
+                                        </div>
+                                    );
+                                })}
                             </div>
                         )}
                     </div>
@@ -3724,15 +4056,19 @@
                                         ))}
                                     </div>
                                 )}
-                                {player.openSets.map((set, si) => (
-                                    <div key={si} className="flex flex-col items-center bg-black/25 px-1 py-1 rounded">
-                                        {set.map((t, ti) => (
-                                            <div key={t.uid ?? ti} className="w-[26px] h-[19px] -my-[2px] shrink-0">
-                                                <PortraitTileImg tileKey={t.key} rotated />
-                                            </div>
-                                        ))}
-                                    </div>
-                                ))}
+                                {player.openSets.map((set, si) => {
+                                    const isAnGang = isConcealedKongSet(set);
+                                    return (
+                                        <div key={si} className={`flex flex-col items-center px-1 py-1 rounded ${isAnGang ? 'bg-indigo-950/65 border border-amber-300/45' : 'bg-black/25'}`}>
+                                            {set.map((t, ti) => (
+                                                <div key={t.uid ?? ti} className="w-[26px] h-[19px] -my-[2px] shrink-0">
+                                                    <PortraitTileImg tileKey={t.key} hidden={isAnGang} rotated />
+                                                </div>
+                                            ))}
+                                            {isAnGang && <span className="text-[8px] font-black text-amber-200 mt-0.5 leading-none">暗</span>}
+                                        </div>
+                                    );
+                                })}
                             </div>
                         )}
                     </div>
@@ -3805,11 +4141,12 @@
 
                         {actions.map((act, i) => {
                             const colorClass =
-                                act.type === 'HU' ? 'bg-gradient-to-b from-red-500 to-red-700' :
-                                act.type === 'PON' ? 'bg-gradient-to-b from-blue-500 to-blue-700' :
-                                act.type === 'CHI' ? 'bg-gradient-to-b from-green-500 to-green-700' :
-                                act.type === 'KONG' ? 'bg-gradient-to-b from-purple-500 to-purple-700' :
-                                'bg-gray-600';
+                                act.type === 'HU' ? 'bg-gradient-to-b from-red-500 to-red-700 border-white/25' :
+                                act.type === 'PON' ? 'bg-gradient-to-b from-blue-500 to-blue-700 border-white/25' :
+                                act.type === 'CHI' ? 'bg-gradient-to-b from-green-500 to-green-700 border-white/25' :
+                                act.kongType === 'AN_GANG' ? 'bg-gradient-to-b from-indigo-500 to-purple-800 border-amber-300/75' :
+                                act.type === 'KONG' ? 'bg-gradient-to-b from-purple-500 to-purple-700 border-white/25' :
+                                'bg-gray-600 border-white/25';
 
                             const label =
                                 act.label ||
@@ -3820,7 +4157,7 @@
                                     key={i}
                                     type="button"
                                     onClick={() => onAction(act)}
-                                    className={`${colorClass} touch-target min-h-[40px] px-3 py-1 rounded-xl font-bold text-white border border-white/25 shadow-lg active:scale-95 transition-transform flex items-center gap-1`}
+                                    className={`${colorClass} touch-target min-h-[40px] px-3 py-1 rounded-xl font-bold text-white border shadow-lg active:scale-95 transition-transform flex items-center gap-1`}
                                 >
                                     <span className="text-sm">{label}</span>
                                     {act.tiles && act.tiles.length > 0 && (
@@ -3940,15 +4277,19 @@
                                             })}
                                         </div>
                                     )}
-                                    {player.openSets.map((set, si) => (
-                                        <div key={si} className="flex items-center gap-[1px] bg-black/25 px-1 py-0.5 rounded">
-                                            {set.map((t, ti) => (
-                                                <div key={t.uid ?? ti} className="w-[18px] h-[25px] shrink-0">
-                                                    <PortraitTileImg tileKey={t.key} />
-                                                </div>
-                                            ))}
-                                        </div>
-                                    ))}
+                                    {player.openSets.map((set, si) => {
+                                        const isAnGang = isConcealedKongSet(set);
+                                        return (
+                                            <div key={si} className={`flex items-center gap-[1px] px-1 py-0.5 rounded ${isAnGang ? 'bg-indigo-950/65 border border-amber-300/45' : 'bg-black/25'}`}>
+                                                {set.map((t, ti) => (
+                                                    <div key={t.uid ?? ti} className="w-[18px] h-[25px] shrink-0">
+                                                        <PortraitTileImg tileKey={t.key} hidden={isAnGang && (ti === 0 || ti === 3)} />
+                                                    </div>
+                                                ))}
+                                                {isAnGang && <span className="text-[8px] font-black text-amber-200 ml-0.5">暗槓</span>}
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             )}
                         </div>
@@ -4043,15 +4384,19 @@
                                                 ))}
                                             </div>
                                         )}
-                                        {winner.openSets.map((set, si) => (
-                                            <div key={`open-${si}`} className="flex gap-[1px] bg-white/10 rounded px-1 py-0.5 mr-1">
-                                                {set.map((t, ti) => (
-                                                    <div key={t.uid ?? ti} className="w-[20px] h-[27px]">
-                                                        <PortraitTileImg tileKey={t.key} />
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        ))}
+                                        {winner.openSets.map((set, si) => {
+                                            const isAnGang = isConcealedKongSet(set);
+                                            return (
+                                                <div key={`open-${si}`} className={`flex items-center gap-[1px] rounded px-1 py-0.5 mr-1 ${isAnGang ? 'bg-indigo-800/70 border border-amber-300/60' : 'bg-white/10'}`}>
+                                                    {set.map((t, ti) => (
+                                                        <div key={t.uid ?? ti} className="w-[20px] h-[27px]">
+                                                            <PortraitTileImg tileKey={t.key} />
+                                                        </div>
+                                                    ))}
+                                                    {isAnGang && <span className="text-[9px] font-black text-amber-200 ml-1">暗槓</span>}
+                                                </div>
+                                            );
+                                        })}
                                         {winner.tiles.map((t, i) => (
                                             <div key={t.uid ?? i} className="w-[22px] h-[30px]">
                                                 <PortraitTileImg tileKey={t.key} />
@@ -4595,25 +4940,30 @@
 
                     if (actionType === 'KONG') {
                         const wall = cloneWall(state.wall);
+                        players.forEach(pl => { pl.actionStatus = ''; });
 
+                        let kongLabel = '明槓';
                         if (kongType === 'MING_GANG') {
-                            p.actionStatus = '槓';
+                            p.actionStatus = '明槓';
+                            kongLabel = '明槓';
                             removeClaimedDiscard(targetTile);
                             const matching = p.tiles.filter(t => t.key === targetTile.key).slice(0, 3);
                             p.tiles = p.tiles.filter(t => !matching.includes(t));
                             p.openSets.push([...matching, targetTile]);
                         } else if (kongType === 'AN_GANG') {
                             p.actionStatus = '暗槓';
+                            kongLabel = '暗槓';
                             const key = action.tiles[0];
                             const matching = p.tiles.filter(t => t.key === key).slice(0, 4);
                             p.tiles = p.tiles.filter(t => !matching.includes(t));
-                            p.openSets.push(matching);
+                            p.openSets.push(matching.map(t => ({ ...t, concealedKong: true })));
                         } else if (kongType === 'BU_GANG') {
                             p.actionStatus = '補槓';
+                            kongLabel = '補槓';
                             const key = action.tiles[0];
                             const tileInHand = p.tiles.find(t => t.key === key);
                             p.tiles = p.tiles.filter(t => t !== tileInHand);
-                            const setIdx = p.openSets.findIndex(s => s[0].key === key && s.length === 3);
+                            const setIdx = p.openSets.findIndex(s => s[0].key === key && s.length === 3 && !isConcealedKongSet(s));
                             if (setIdx !== -1 && tileInHand) {
                                 p.openSets[setIdx].push(tileInHand);
                             }
@@ -4625,7 +4975,7 @@
                         if (wall.remaining <= DEAD_WALL_TILES) {
                             return { ...state, players, wall, discards: newDiscards, state: 'GAME_OVER', message: "流局（鐵八墩臭莊）", winInfo: null };
                         }
-                        let replacement = drawFromWallTail(wall, p.name, '尾端補槓');
+                        let replacement = drawFromWallTail(wall, p.name, kongType === 'AN_GANG' ? '尾端暗槓' : '尾端補槓');
                         const kongFlowers = [];
                         while (replacement && isFlowerTile(replacement)) {
                             kongFlowers.push(replacement);
@@ -4650,7 +5000,7 @@
                             turn: playerIdx,
                             lastDrawnUid: playerIdx === 0 ? replacement.uid : null,
                             state: 'DISCARD',
-                            message: `${p.name} 槓！（尾端補牌）`,
+                            message: `${p.name} ${kongLabel}！（尾端補牌）`,
                             validActions: [],
                             humanSkipped: false,
                             lastActionEvent: { seq: (state.lastActionEvent?.seq || 0) + 1, playerIdx, actionType: 'KONG', isSelfDraw: false },
@@ -4873,8 +5223,13 @@
                             const canHu = checkRegularWin(currentPlayer.tiles.map(t => t.key));
                             const actions = [];
                             if (canHu) actions.push({ type: 'HU', label: '自摸' });
-                            const kongs = getKongOptions(currentPlayer.tiles, null, true, currentPlayer.openSets);
-                            kongs.forEach(k => actions.push({ ...k, label: '槓' }));
+                            if (state.wall && state.wall.remaining > DEAD_WALL_TILES) {
+                                const kongs = getKongOptions(currentPlayer.tiles, null, true, currentPlayer.openSets);
+                                kongs.forEach(k => actions.push({
+                                    ...k,
+                                    label: k.kongType === 'AN_GANG' ? '暗槓' : '補槓'
+                                }));
+                            }
                             if (actions.length > 0) dispatch({ type: 'SET_VALID_ACTIONS', actions });
                         }
                     } else {
@@ -4911,8 +5266,10 @@
                             possibleActions.push({ type: 'HU', label: '胡', targetTile: discard });
                         }
 
-                        const kongs = getKongOptions(p0.tiles, discard, false);
-                        kongs.forEach(k => possibleActions.push({ ...k, label: '槓' }));
+                        if (state.wall && state.wall.remaining > DEAD_WALL_TILES) {
+                            const kongs = getKongOptions(p0.tiles, discard, false);
+                            kongs.forEach(k => possibleActions.push({ ...k, label: '明槓', tiles: [discard.key] }));
+                        }
 
                         const count = p0.tiles.filter(t => t.key === discard.key).length;
                         if (count >= 2) {
