@@ -142,6 +142,54 @@
             width: min(calc((100vw - 40px) / 9), 48px);
             aspect-ratio: 7 / 9.8;
         }
+
+        /* GPU-composited instant tile interaction (zero filter:drop-shadow blur or Tailwind CDN rescans) */
+        .tile-art-box {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            contain: layout style paint;
+            user-select: none;
+            pointer-events: none;
+        }
+
+        .hand-tile-btn {
+            transition: transform 75ms cubic-bezier(0.2, 0.8, 0.2, 1);
+            will-change: transform;
+            transform: translate3d(0, 0, 0);
+        }
+
+        .hand-tile-btn:not(:disabled):active {
+            transform: translate3d(0, -5px, 0) scale(0.97);
+        }
+
+        .hand-tile-selected {
+            transform: translate3d(0, -10px, 0);
+            z-index: 20;
+            box-shadow: 0 0 0 2px #fcd34d, 0 6px 14px rgba(251, 191, 36, 0.45);
+        }
+
+        .hand-tile-selected:not(:disabled):active {
+            transform: translate3d(0, -10px, 0) scale(0.96);
+        }
+
+        .land-tile-interactive {
+            cursor: pointer;
+            touch-action: manipulation;
+            transition: transform 75ms cubic-bezier(0.2, 0.8, 0.2, 1);
+            will-change: transform;
+            transform: translate3d(0, 0, 0);
+        }
+
+        .land-tile-interactive:hover {
+            transform: translate3d(0, -6px, 0);
+        }
+
+        .land-tile-interactive:active {
+            transform: translate3d(0, -3px, 0) scale(0.97);
+        }
     </style>
 </head>
 
@@ -149,7 +197,7 @@
     <div id="root"></div>
 
     <script type="text/babel">
-        const { useState, useEffect, useReducer, useRef, useContext } = React;
+        const { useState, useEffect, useReducer, useRef, useContext, useMemo, useCallback, memo } = React;
 
         // --- Constants & Utils ---
 
@@ -1059,45 +1107,36 @@
             </svg>`;
         }
 
-        const TileArt = ({ tileKey, hidden = false, rotated = false, styleOverride = null, className = "" }) => {
+        const TILE_SVG_HTML_CACHE = new Map();
+        function getCachedTileSvgObj(tileKey, styleId, hidden) {
+            const cacheKey = `${styleId}:${hidden ? 'H' : (tileKey || '')}`;
+            let cached = TILE_SVG_HTML_CACHE.get(cacheKey);
+            if (!cached) {
+                cached = { __html: buildTileSvgMarkup(tileKey, styleId, hidden) };
+                TILE_SVG_HTML_CACHE.set(cacheKey, cached);
+            }
+            return cached;
+        }
+
+        const TileArt = memo(({ tileKey, hidden = false, rotated = false, styleOverride = null, className = "" }) => {
             const ctxStyle = useContext(TileStyleContext);
             const styleId = styleOverride || ctxStyle || 'classic';
-            const style = TILE_STYLE_MAP[styleId] || TILE_STYLE_MAP.classic;
-            const [imgFailed, setImgFailed] = useState(false);
-
-            useEffect(() => { setImgFailed(false); }, [tileKey, hidden, styleId]);
-
-            if (style.useWikimedia && !imgFailed) {
-                const url = hidden ? getTileImage('hide') : getTileImage(tileKey);
-                if (url) {
-                    return (
-                        <img
-                            src={url}
-                            alt={hidden ? "hidden" : getTileLabel(tileKey)}
-                            onError={() => setImgFailed(true)}
-                            className={`w-full h-full object-contain drop-shadow-md select-none pointer-events-none ${rotated ? 'rotate-90' : ''} ${className}`}
-                            draggable={false}
-                        />
-                    );
-                }
-            }
-
-            const svgHtml = buildTileSvgMarkup(tileKey, styleId, hidden);
+            const svgObj = getCachedTileSvgObj(tileKey, styleId, hidden);
             return (
                 <div
                     aria-label={hidden ? "牌背" : getTileLabel(tileKey)}
-                    className={`w-full h-full flex items-center justify-center drop-shadow-md select-none pointer-events-none ${rotated ? 'rotate-90' : ''} ${className}`}
-                    dangerouslySetInnerHTML={{ __html: svgHtml }}
+                    className={`tile-art-box ${rotated ? 'rotate-90' : ''} ${className}`}
+                    dangerouslySetInnerHTML={svgObj}
                 />
             );
-        };
+        });
 
-        const StylePickerModal = ({ currentStyle, onSelect, onClose }) => {
+        const StylePickerModal = memo(({ currentStyle, onSelect, onClose }) => {
             const previewKeys = ['c5', 'd1', 'd6', 'b1', 'b8', 'w1', 'h7', 's1'];
             return (
                 <div
                     onClick={onClose}
-                    className="fixed inset-0 z-[110] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4"
+                    className="fixed inset-0 z-[110] bg-black/75 flex items-center justify-center p-3 sm:p-4"
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}
@@ -1162,7 +1201,7 @@
                     </div>
                 </div>
             );
-        };
+        });
 
         const formatMoney = (val) => `$${val.toLocaleString('en-US')}`;
 
@@ -1190,6 +1229,8 @@
 
         const SoundEngine = (() => {
             let ctx = null;
+            let cachedNoiseBuf = null;
+            let voicesLoaded = false;
             let enabled = true;
             let cachedMaleVoices = [];
             let cachedFemaleVoices = [];
@@ -1206,9 +1247,25 @@
                 return ctx;
             };
 
+            const getNoiseBuffer = (c) => {
+                if (cachedNoiseBuf && cachedNoiseBuf.sampleRate === c.sampleRate) {
+                    return cachedNoiseBuf;
+                }
+                const bufLen = Math.floor(c.sampleRate * 0.032);
+                const noiseBuf = c.createBuffer(1, bufLen, c.sampleRate);
+                const data = noiseBuf.getChannelData(0);
+                for (let i = 0; i < bufLen; i++) {
+                    const env = Math.exp(-i / (c.sampleRate * 0.0045));
+                    data[i] = (Math.random() * 2 - 1) * env;
+                }
+                cachedNoiseBuf = noiseBuf;
+                return cachedNoiseBuf;
+            };
+
             const loadVoices = () => {
                 if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
                 const voices = window.speechSynthesis.getVoices() || [];
+                if (voices.length > 0) voicesLoaded = true;
                 const zhVoices = voices.filter(v =>
                     /^zh/i.test(v.lang) || /chinese|mandarin|國語|中文|臺灣|台灣/i.test(v.name)
                 );
@@ -1234,7 +1291,7 @@
 
             const unlock = () => {
                 getCtx();
-                loadVoices();
+                if (!voicesLoaded) loadVoices();
             };
 
             const setEnabled = (flag) => {
@@ -1253,17 +1310,9 @@
                 const now = c.currentTime;
                 const jitter = 0.94 + Math.random() * 0.12;
 
-                // 1. Crisp hard tile click (bandpass noise burst)
-                const bufLen = Math.floor(c.sampleRate * 0.032);
-                const noiseBuf = c.createBuffer(1, bufLen, c.sampleRate);
-                const data = noiseBuf.getChannelData(0);
-                for (let i = 0; i < bufLen; i++) {
-                    const env = Math.exp(-i / (c.sampleRate * 0.0045));
-                    data[i] = (Math.random() * 2 - 1) * env;
-                }
-
+                // 1. Crisp hard tile click (cached bandpass noise burst)
                 const noise = c.createBufferSource();
-                noise.buffer = noiseBuf;
+                noise.buffer = getNoiseBuffer(c);
 
                 const bp = c.createBiquadFilter();
                 bp.type = 'bandpass';
@@ -2671,7 +2720,7 @@
         // --- LANDSCAPE TILE WALL (牌山) COMPONENT ---
         // =====================================================================
 
-        const WallStackCell = ({ topTaken, bottomTaken, topDead = false, bottomDead = false, isHorizontalWall, isNextHead, isNextTail }) => {
+        const WallStackCell = memo(({ topTaken, bottomTaken, topDead = false, bottomDead = false, isHorizontalWall, isNextHead, isNextTail }) => {
             const styleId = useContext(TileStyleContext);
             const st = TILE_STYLE_MAP[styleId] || TILE_STYLE_MAP.classic;
             const count = (topTaken ? 0 : 1) + (bottomTaken ? 0 : 1);
@@ -2698,7 +2747,7 @@
 
             return (
                 <div
-                    className={`${sizeCls} relative shrink-0 transition-all duration-200`}
+                    className={`${sizeCls} relative shrink-0`}
                     title={
                         isNextHead ? '下一張抓牌（牌山首端）' :
                         isNextTail ? '補花／補槓位置（牌山尾端 · 鐵八墩區）' :
@@ -2710,7 +2759,7 @@
                     <div
                         className={`
                             absolute inset-x-0 bottom-0 rounded-[3px]
-                            border border-[#d8ceb5] shadow-[0_2px_3px_rgba(0,0,0,0.5)]
+                            border border-[#d8ceb5] shadow-[0_1px_2px_rgba(0,0,0,0.45)]
                             ${isHorizontalWall ? 'h-[78%]' : 'h-[82%]'}
                         `}
                         style={{ background: bottomLayerBg }}
@@ -2721,7 +2770,7 @@
                         <div
                             className={`
                                 absolute inset-x-0 top-0 rounded-[3px]
-                                border border-[#faf6ea] shadow-[0_2px_2px_rgba(0,0,0,0.45)]
+                                border border-[#faf6ea] shadow-[0_1px_2px_rgba(0,0,0,0.4)]
                                 ${isHorizontalWall ? 'h-[72%]' : 'h-[74%]'}
                             `}
                             style={{ background: topLayerBg }}
@@ -2731,7 +2780,7 @@
                     {/* Active Head / Tail glow + live moving badge */}
                     {isNextHead && (
                         <>
-                            <span className="absolute -inset-[2px] rounded-[4px] ring-2 ring-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.9)] z-20 pointer-events-none" />
+                            <span className="absolute -inset-[2px] rounded-[4px] ring-2 ring-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.85)] z-20 pointer-events-none" />
                             <span className="absolute inset-0 flex items-center justify-center z-30 pointer-events-none">
                                 <span className="px-1 py-[0.5px] rounded bg-amber-400 text-stone-950 text-[9px] font-black leading-none shadow">
                                     抓
@@ -2742,7 +2791,7 @@
 
                     {isNextTail && !isNextHead && (
                         <>
-                            <span className="absolute -inset-[2px] rounded-[4px] ring-2 ring-sky-300 shadow-[0_0_10px_rgba(56,189,248,0.9)] z-20 pointer-events-none" />
+                            <span className="absolute -inset-[2px] rounded-[4px] ring-2 ring-sky-300 shadow-[0_0_8px_rgba(56,189,248,0.85)] z-20 pointer-events-none" />
                             <span className="absolute inset-0 flex items-center justify-center z-30 pointer-events-none">
                                 <span className="px-1 py-[0.5px] rounded bg-sky-400 text-stone-950 text-[9px] font-black leading-none shadow">
                                     尾
@@ -2753,15 +2802,15 @@
 
                     {/* Subtle "1" indicator when only 1 tile remains and not covered by head/tail badge */}
                     {count === 1 && !isNextHead && !isNextTail && (
-                        <span className="absolute inset-0 flex items-center justify-center text-[9px] font-black text-amber-200 drop-shadow z-10 pointer-events-none">
+                        <span className="absolute inset-0 flex items-center justify-center text-[9px] font-black text-amber-200 z-10 pointer-events-none">
                             1
                         </span>
                     )}
                 </div>
             );
-        };
+        });
 
-        const WallStrip = ({ wall, wallIdx }) => {
+        const WallStrip = memo(({ wall, wallIdx }) => {
             if (!wall) return null;
             const ringStart = WALL_RING_START[wallIdx];
             const isHorizontalWall = wallIdx === 0 || wallIdx === 2;
@@ -2809,7 +2858,7 @@
                     <div
                         className={`
                             flex ${isHorizontalWall ? 'flex-row gap-[2px]' : 'flex-col gap-[2px]'}
-                            p-[4px] rounded-lg transition-colors
+                            p-[4px] rounded-lg
                             ${isOpenWall ? 'bg-amber-400/15 ring-1 ring-amber-400/60' : 'bg-black/20 ring-1 ring-white/10'}
                         `}
                         title={`${PLAYER_NAMES[wallIdx]}牌山：剩餘 ${wallRemaining} / 36 張`}
@@ -2857,13 +2906,13 @@
                     </div>
                 </div>
             );
-        };
+        });
 
         // =====================================================================
         // --- LANDSCAPE COMPONENTS (Classic Layout + Concentric 牌山 & Money) ---
         // =====================================================================
 
-        const Tile = ({ tile, size = 'normal', hidden = false, onClick, selected, isHorizontal = false, highlight = false, isNew = false }) => {
+        const Tile = memo(({ tile, size = 'normal', hidden = false, onClick, selected, isHorizontal = false, highlight = false, isNew = false }) => {
             const isSmall = size === 'small';
             const isTiny = size === 'tiny';
 
@@ -2883,7 +2932,7 @@
 
             if (hidden) {
                 return (
-                    <div className={`${wClass} ${hClass} ${marginClass} shadow-sm transform transition-all shrink-0 flex items-center justify-center`}>
+                    <div className={`${wClass} ${hClass} ${marginClass} shrink-0 flex items-center justify-center`}>
                         <TileArt hidden rotated={isHorizontal} />
                     </div>
                 );
@@ -2891,13 +2940,13 @@
 
             return (
                 <div
-                    onClick={() => onClick && onClick(tile)}
+                    onClick={onClick ? () => onClick(tile) : undefined}
                     className={`
                         ${wClass} ${hClass}
                         ${marginClass}
                         flex items-center justify-center shrink-0
-                        ${onClick ? 'cursor-pointer hover:-translate-y-1' : 'cursor-default'}
-                        select-none transition-transform relative rounded
+                        ${onClick ? 'land-tile-interactive' : 'cursor-default'}
+                        select-none relative rounded
                         ${selected ? '-translate-y-2' : ''}
                         ${highlight ? 'last-discard-glow bg-amber-300/20 z-10' : ''}
                         ${isHorizontal ? 'p-0.5' : 'p-0'}
@@ -2905,22 +2954,22 @@
                 >
                     <TileArt tileKey={tile.key} rotated={isHorizontal} />
                     {isNew && (
-                        <span className="absolute -top-[1.1vh] -right-[0.4vh] px-1 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[1.1vh] font-black leading-none shadow">
+                        <span className="absolute -top-[1.1vh] -right-[0.4vh] px-1 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[1.1vh] font-black leading-none shadow pointer-events-none">
                             新
                         </span>
                     )}
                 </div>
             );
-        };
+        });
 
-        const LandscapePlayerBadge = ({ player, seatIdx, bankerIdx, isTurn, money, vertical = false }) => {
+        const LandscapePlayerBadge = memo(({ player, seatIdx, bankerIdx, isTurn, money, vertical = false }) => {
             const seatWind = getSeatWind(seatIdx, bankerIdx);
             const isBanker = seatIdx === bankerIdx;
 
             return (
                 <div
                     className={`
-                        rounded-full border shadow-md transition-all duration-200 whitespace-nowrap flex items-center justify-center gap-1.5
+                        rounded-full border shadow-md whitespace-nowrap flex items-center justify-center gap-1.5
                         ${vertical ? 'flex-col px-2.5 py-1.5 rounded-2xl gap-0.5' : 'px-3 py-1'}
                         ${isTurn
                             ? 'bg-yellow-600 border-yellow-300 text-white shadow-[0_0_14px_rgba(234,179,8,0.65)] scale-105'
@@ -2943,11 +2992,12 @@
                     </span>
                 </div>
             );
-        };
+        });
 
-        const LandscapePlayerHand = ({ player, position, isTurn, onDiscard, lastDrawnUid }) => {
+        const LandscapePlayerHand = memo(({ player, position, isTurn, onDiscard, lastDrawnUid }) => {
             const isHuman = position === 0;
             const isSide = position === 1 || position === 3;
+            const tileClickHandler = isHuman && isTurn ? onDiscard : undefined;
 
             let containerClass = "flex";
             if (position === 0) containerClass = "flex flex-row items-end justify-center";
@@ -3001,7 +3051,7 @@
                                             hidden={!isHuman}
                                             isHorizontal={isSide}
                                             isNew={isNewTile}
-                                            onClick={isHuman && isTurn ? () => onDiscard(t) : undefined}
+                                            onClick={tileClickHandler}
                                         />
                                     </div>
                                 );
@@ -3010,9 +3060,9 @@
                     </div>
                 </div>
             );
-        };
+        });
 
-        const LandscapeTableArena = ({ state }) => {
+        const LandscapeTableArena = memo(({ state }) => {
             const scrollRef = useRef(null);
             useEffect(() => {
                 if (scrollRef.current) {
@@ -3130,9 +3180,9 @@
                     </div>
                 </div>
             );
-        };
+        });
 
-        const ActionPanel = ({ actions, onAction }) => {
+        const ActionPanel = memo(({ actions, onAction }) => {
             if (!actions || actions.length === 0) return null;
 
             return (
@@ -3142,7 +3192,7 @@
                             key={i}
                             onClick={() => onAction(act)}
                             className={`
-                                px-[3.2vh] py-[1.6vh] rounded-xl font-bold text-white shadow-xl transform transition hover:scale-105 border-2 border-white/25
+                                touch-target px-[3.2vh] py-[1.6vh] rounded-xl font-bold text-white shadow-xl transition-transform hover:scale-105 active:scale-95 border-2 border-white/25
                                 flex flex-col items-center
                                 ${act.type === 'HU' ? 'bg-gradient-to-b from-red-500 to-red-700' :
                                     act.type === 'PON' ? 'bg-gradient-to-b from-blue-500 to-blue-700' :
@@ -3151,7 +3201,7 @@
                                                 'bg-gray-500'}
                             `}
                         >
-                            <span className="text-[2.2vh] drop-shadow-md">{act.label || act.type}</span>
+                            <span className="text-[2.2vh]">{act.label || act.type}</span>
                             {act.tiles && (
                                 <div className="flex mt-[0.6vh] scale-90">
                                     {act.tiles.map((k, idx) => (
@@ -3165,23 +3215,23 @@
                     ))}
                     <button
                         onClick={() => onAction({ type: 'SKIP' })}
-                        className="px-[2.6vh] py-[1.6vh] bg-gray-600/85 text-white rounded-xl font-bold shadow-lg hover:bg-gray-500 backdrop-blur-sm border-2 border-white/15 text-[2.2vh]"
+                        className="touch-target px-[2.6vh] py-[1.6vh] bg-gray-700/95 text-white rounded-xl font-bold shadow-lg hover:bg-gray-600 active:scale-95 border-2 border-white/15 text-[2.2vh]"
                     >
                         略過
                     </button>
                 </div>
             );
-        };
+        });
 
         // =====================================================================
         // --- PORTRAIT COMPONENTS (Kept Approved 4-Sided Layout + Money/Wind) ---
         // =====================================================================
 
-        const PortraitTileImg = ({ tileKey, hidden = false, rotated = false, className = "" }) => {
+        const PortraitTileImg = memo(({ tileKey, hidden = false, rotated = false, className = "" }) => {
             return <TileArt tileKey={tileKey} hidden={hidden} rotated={rotated} className={className} />;
-        };
+        });
 
-        const PortraitTopPlayer = ({ player, isTurn, seatWind, isBanker, money }) => {
+        const PortraitTopPlayer = memo(({ player, isTurn, seatWind, isBanker, money }) => {
             const hasExposed = player.flowers.length > 0 || player.openSets.length > 0;
             return (
                 <div className="shrink-0 w-full px-2 pt-1 pb-1 flex flex-col items-center gap-1">
@@ -3196,9 +3246,9 @@
                     <div className="flex items-center justify-center gap-1.5 max-w-full overflow-x-auto thin-scroll px-1">
                         <div
                             className={`
-                                px-2 py-0.5 rounded-full text-[10px] font-bold border shadow flex items-center gap-1 shrink-0 transition-all
+                                px-2 py-0.5 rounded-full text-[10px] font-bold border shadow flex items-center gap-1 shrink-0
                                 ${isTurn
-                                    ? 'bg-yellow-600 border-yellow-400 text-white shadow-[0_0_12px_rgba(234,179,8,0.6)] scale-105'
+                                    ? 'bg-yellow-600 border-yellow-400 text-white shadow-[0_0_10px_rgba(234,179,8,0.55)] scale-105'
                                     : 'bg-black/60 border-white/20 text-white/90'}
                             `}
                         >
@@ -3237,9 +3287,9 @@
                     </div>
                 </div>
             );
-        };
+        });
 
-        const PortraitSidePlayer = ({ player, isTurn, side, seatWind, isBanker, money }) => {
+        const PortraitSidePlayer = memo(({ player, isTurn, side, seatWind, isBanker, money }) => {
             const isLeft = side === 'left';
             const hasExposed = player.flowers.length > 0 || player.openSets.length > 0;
 
@@ -3247,9 +3297,9 @@
                 <div className="w-[52px] shrink-0 h-full flex flex-col items-center py-0.5 overflow-hidden">
                     <div
                         className={`
-                            px-1 py-0.5 rounded-lg text-[9px] font-bold border shadow text-center leading-tight shrink-0 mb-1 transition-all w-full
+                            px-1 py-0.5 rounded-lg text-[9px] font-bold border shadow text-center leading-tight shrink-0 mb-1 w-full
                             ${isTurn
-                                ? 'bg-yellow-600 border-yellow-400 text-white shadow-[0_0_12px_rgba(234,179,8,0.65)]'
+                                ? 'bg-yellow-600 border-yellow-400 text-white shadow-[0_0_10px_rgba(234,179,8,0.6)]'
                                 : 'bg-black/60 border-white/20 text-white/90'}
                         `}
                     >
@@ -3299,9 +3349,9 @@
                     </div>
                 </div>
             );
-        };
+        });
 
-        const PortraitDiscardMat = ({ discards, lastDiscard, lastDiscardPlayer, players, wall }) => {
+        const PortraitDiscardMat = memo(({ discards, lastDiscard, lastDiscardPlayer, players, wall }) => {
             const scrollRef = useRef(null);
             useEffect(() => {
                 if (scrollRef.current) {
@@ -3335,7 +3385,7 @@
                                     <div
                                         key={t.uid ?? i}
                                         className={`
-                                            w-full max-w-[36px] aspect-[7/9.6] rounded-[4px] flex items-center justify-center transition-transform
+                                            w-full max-w-[36px] aspect-[7/9.6] rounded-[4px] flex items-center justify-center
                                             ${isLatest ? 'last-discard-glow bg-amber-300/20 scale-105 z-10' : ''}
                                         `}
                                     >
@@ -3347,14 +3397,14 @@
                     </div>
                 </div>
             );
-        };
+        });
 
-        const PortraitActionBar = ({ actions, targetTile, onAction }) => {
+        const PortraitActionBar = memo(({ actions, targetTile, onAction }) => {
             if (!actions || actions.length === 0) return null;
 
             return (
                 <div className="shrink-0 w-full px-2 py-1 z-40 animate-pop">
-                    <div className="bg-[#122e20]/95 backdrop-blur-md border border-yellow-500/45 rounded-xl px-2 py-1.5 shadow-xl flex flex-wrap items-center justify-center gap-1.5">
+                    <div className="bg-[#122e20]/95 border border-yellow-500/45 rounded-xl px-2 py-1.5 shadow-xl flex flex-wrap items-center justify-center gap-1.5">
                         {targetTile && (
                             <div className="flex items-center gap-1 pr-2 border-r border-white/15">
                                 <div className="w-[22px] h-[30px] shrink-0">
@@ -3407,9 +3457,31 @@
                     </div>
                 </div>
             );
-        };
+        });
 
-        const PortraitHumanDock = ({
+        const PortraitHandTile = memo(({ tile, isNewTile, isSelected, canDiscard, addGap, onTileTap }) => {
+            return (
+                <div className={addGap ? 'ml-1.5' : ''}>
+                    <button
+                        type="button"
+                        onClick={canDiscard ? () => onTileTap(tile) : undefined}
+                        disabled={!canDiscard}
+                        aria-label={getTileLabel(tile.key)}
+                        aria-pressed={isSelected}
+                        className={`portrait-hand-tile hand-tile-btn relative shrink-0 flex items-center justify-center rounded-[5px] touch-target select-none p-0 border-0 bg-transparent ${canDiscard ? 'cursor-pointer' : 'cursor-default'} ${isSelected ? 'hand-tile-selected' : ''}`}
+                    >
+                        <PortraitTileImg tileKey={tile.key} />
+                        {isNewTile && (
+                            <span className="absolute -top-1.5 -right-1 px-1 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[9px] font-black leading-none shadow z-10 pointer-events-none">
+                                新
+                            </span>
+                        )}
+                    </button>
+                </div>
+            );
+        });
+
+        const PortraitHumanDock = memo(({
             player,
             isTurn,
             canDiscard,
@@ -3422,7 +3494,7 @@
             money
         }) => {
             const tiles = player.tiles || [];
-            const selectedTile = tiles.find(t => t.uid === selectedUid) || null;
+            const selectedTile = selectedUid !== null ? (tiles.find(t => t.uid === selectedUid) || null) : null;
             const hasExposed = player.flowers.length > 0 || player.openSets.length > 0;
             const hasNewlyDrawn = canDiscard && lastDrawnUid !== null && tiles.length > 0 && tiles[tiles.length - 1].uid === lastDrawnUid;
 
@@ -3439,9 +3511,9 @@
                         <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto thin-scroll">
                             <div
                                 className={`
-                                    px-2 py-0.5 rounded-full text-[11px] font-bold border shadow flex items-center gap-1 shrink-0 transition-all
+                                    px-2 py-0.5 rounded-full text-[11px] font-bold border shadow flex items-center gap-1 shrink-0
                                     ${isTurn
-                                        ? 'bg-yellow-600 border-yellow-400 text-white shadow-[0_0_12px_rgba(234,179,8,0.6)]'
+                                        ? 'bg-yellow-600 border-yellow-400 text-white shadow-[0_0_10px_rgba(234,179,8,0.55)]'
                                         : 'bg-black/60 border-white/20 text-white/90'}
                                 `}
                             >
@@ -3484,7 +3556,7 @@
                                 <button
                                     type="button"
                                     onClick={() => onConfirmDiscard(selectedTile)}
-                                    className="touch-target px-3 py-1 rounded-lg bg-gradient-to-b from-amber-400 to-yellow-600 text-stone-950 font-black text-xs shadow-md active:scale-95 transition-transform animate-pop"
+                                    className="touch-target px-3 py-1 rounded-lg bg-gradient-to-b from-amber-400 to-yellow-600 text-stone-950 font-black text-xs shadow-md active:scale-95 transition-transform"
                                 >
                                     打出 {getTileLabel(selectedTile.key)}
                                 </button>
@@ -3506,33 +3578,15 @@
                                     const isSelected = selectedUid === t.uid;
                                     const addGap = isNewTile && idx > 0;
                                     return (
-                                        <div key={t.uid} className={addGap ? 'ml-1.5' : ''}>
-                                            <button
-                                                type="button"
-                                                onClick={canDiscard ? () => onTileTap(t) : undefined}
-                                                disabled={!canDiscard}
-                                                aria-label={getTileLabel(t.key)}
-                                                aria-pressed={isSelected}
-                                                className={`
-                                                    portrait-hand-tile relative shrink-0 flex items-center justify-center rounded-[5px]
-                                                    transition-all duration-150 ease-out touch-target select-none p-0 border-0 bg-transparent
-                                                    ${canDiscard ? 'cursor-pointer active:scale-95' : 'cursor-default'}
-                                                    ${isSelected
-                                                        ? '-translate-y-2.5 z-20 drop-shadow-[0_0_8px_rgba(251,191,36,0.95)]'
-                                                        : ''}
-                                                `}
-                                            >
-                                                <PortraitTileImg tileKey={t.key} />
-                                                {isNewTile && (
-                                                    <span className="absolute -top-1.5 -right-1 px-1 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[9px] font-black leading-none shadow z-10 pointer-events-none">
-                                                        新
-                                                    </span>
-                                                )}
-                                                {isSelected && (
-                                                    <span className="absolute inset-0 rounded-[5px] ring-2 ring-amber-300 pointer-events-none" />
-                                                )}
-                                            </button>
-                                        </div>
+                                        <PortraitHandTile
+                                            key={t.uid}
+                                            tile={t}
+                                            isNewTile={isNewTile}
+                                            isSelected={isSelected}
+                                            canDiscard={canDiscard}
+                                            addGap={addGap}
+                                            onTileTap={onTileTap}
+                                        />
                                     );
                                 })}
                             </div>
@@ -3540,7 +3594,7 @@
                     </div>
                 </div>
             );
-        };
+        });
 
         // --- Game Over & Money Settlement Modal ---
 
@@ -3875,12 +3929,15 @@
 
                 case 'DISCARD_TILE': {
                     const { playerIdx, tile } = action;
-                    const players = clonePlayers(state.players);
-                    const p = players[playerIdx];
-
-                    p.tiles = p.tiles.filter(t => t.uid !== tile.uid);
-                    p.tiles.sort((a, b) => a.key.localeCompare(b.key));
-                    p.discards.push(tile);
+                    const orig = state.players[playerIdx];
+                    const nextTiles = orig.tiles.filter(t => t.uid !== tile.uid);
+                    nextTiles.sort((a, b) => a.key.localeCompare(b.key));
+                    const updatedPlayer = {
+                        ...orig,
+                        tiles: nextTiles,
+                        discards: [...orig.discards, tile]
+                    };
+                    const players = state.players.map((pl, idx) => (idx === playerIdx ? updatedPlayer : pl));
 
                     return {
                         ...state,
@@ -3892,7 +3949,7 @@
                         state: 'ACTION',
                         validActions: [],
                         humanSkipped: false,
-                        message: `${p.name} 打出 ${getTileLabel(tile.key)}`
+                        message: `${updatedPlayer.name} 打出 ${getTileLabel(tile.key)}`
                     };
                 }
 
@@ -4089,22 +4146,22 @@
             const lastDiscardUidRef = useRef(null);
             const isPortrait = useIsPortrait();
 
-            const handleSelectTileStyle = (id) => {
+            const handleSelectTileStyle = useCallback((id) => {
                 if (!TILE_STYLE_MAP[id]) return;
                 setTileStyle(id);
                 try { window.localStorage.setItem('mahjong_tile_style', id); } catch (e) {}
                 SoundEngine.playTileSelect();
-            };
+            }, []);
 
             useEffect(() => {
                 dispatch({ type: 'START_MATCH' });
             }, []);
 
-            // Unlock browser AudioContext & load voices on first user gesture
+            // Unlock browser AudioContext & load voices ONCE on first user gesture
             useEffect(() => {
                 const handleUnlock = () => SoundEngine.unlock();
-                window.addEventListener('pointerdown', handleUnlock, { passive: true });
-                window.addEventListener('keydown', handleUnlock, { passive: true });
+                window.addEventListener('pointerdown', handleUnlock, { passive: true, once: true });
+                window.addEventListener('keydown', handleUnlock, { passive: true, once: true });
                 return () => {
                     window.removeEventListener('pointerdown', handleUnlock);
                     window.removeEventListener('keydown', handleUnlock);
@@ -4122,7 +4179,7 @@
                 }
             }, [state.state, state.dice]);
 
-            // Discard tile clack sound (for both human & AI discards)
+            // Discard tile clack sound (for AI discards; human discards play synchronously on click)
             useEffect(() => {
                 if (state.lastDiscard && state.lastDiscard.uid !== lastDiscardUidRef.current) {
                     lastDiscardUidRef.current = state.lastDiscard.uid;
@@ -4260,26 +4317,32 @@
             }, [state.state, state.turn, state.lastDiscard, state.players, state.validActions.length, state.humanSkipped]);
 
             const canHumanDiscard = state.state === 'DISCARD' && state.turn === 0;
+            const canHumanDiscardRef = useRef(canHumanDiscard);
+            canHumanDiscardRef.current = canHumanDiscard;
+            const selectedUidRef = useRef(selectedUid);
+            selectedUidRef.current = selectedUid;
+            const lastDiscardStateRef = useRef(state.lastDiscard);
+            lastDiscardStateRef.current = state.lastDiscard;
 
-            const handleDiscard = (tile) => {
-                if (!canHumanDiscard || !tile) return;
-                SoundEngine.unlock();
+            const handleDiscard = useCallback((tile) => {
+                if (!canHumanDiscardRef.current || !tile) return;
+                lastDiscardUidRef.current = tile.uid;
+                SoundEngine.playTileClack(1.0);
                 setSelectedUid(null);
                 dispatch({ type: 'DISCARD_TILE', playerIdx: 0, tile });
-            };
+            }, []);
 
-            const handlePortraitTileTap = (tile) => {
-                if (!canHumanDiscard) return;
-                SoundEngine.unlock();
-                if (selectedUid === tile.uid) {
+            const handlePortraitTileTap = useCallback((tile) => {
+                if (!canHumanDiscardRef.current || !tile) return;
+                if (selectedUidRef.current === tile.uid) {
                     handleDiscard(tile);
                 } else {
                     SoundEngine.playTileSelect();
                     setSelectedUid(tile.uid);
                 }
-            };
+            }, [handleDiscard]);
 
-            const handleAction = (act) => {
+            const handleAction = useCallback((act) => {
                 setSelectedUid(null);
                 if (act.type === 'SKIP') {
                     dispatch({ type: 'SKIP_ACTION' });
@@ -4288,7 +4351,7 @@
                         type: 'EXECUTE_ACTION',
                         actionType: 'HU',
                         playerIdx: 0,
-                        targetTile: act.targetTile || state.lastDiscard
+                        targetTile: act.targetTile || lastDiscardStateRef.current
                     });
                 } else {
                     dispatch({
@@ -4301,17 +4364,19 @@
                         tiles: act.tiles
                     });
                 }
-            };
+            }, []);
 
-            const handleNextRound = () => {
+            const handleNextRound = useCallback(() => {
                 setSelectedUid(null);
                 dispatch({ type: 'START_NEXT_ROUND' });
-            };
+            }, []);
 
-            const handleResetMatch = () => {
+            const handleResetMatch = useCallback(() => {
                 setSelectedUid(null);
                 dispatch({ type: 'START_MATCH' });
-            };
+            }, []);
+
+            const handleClosePicker = useCallback(() => setShowStylePicker(false), []);
 
             const showActions =
                 (state.state === 'ACTION' && state.validActions.length > 0 && state.lastDiscardPlayer !== 0) ||
@@ -4469,7 +4534,7 @@
                             <StylePickerModal
                                 currentStyle={tileStyle}
                                 onSelect={handleSelectTileStyle}
-                                onClose={() => setShowStylePicker(false)}
+                                onClose={handleClosePicker}
                             />
                         )}
                     </div>
@@ -4489,7 +4554,7 @@
                         />
 
                         {/* Top-Left Round Wind & Live Wall Status HUD */}
-                        <div className="absolute top-[1.8vh] left-[1.8vh] z-30 bg-black/55 backdrop-blur-sm border border-amber-300/35 rounded-xl px-3 py-2 text-white shadow-lg space-y-1 max-w-[275px]">
+                        <div className="absolute top-[1.8vh] left-[1.8vh] z-30 bg-black/70 border border-amber-300/35 rounded-xl px-3 py-2 text-white shadow-lg space-y-1 max-w-[275px]">
                             <div className="flex items-center gap-1.5">
                                 <span className="text-sm font-black text-amber-300 tracking-wide">{roundLabel}</span>
                                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-emerald-100 font-mono">
@@ -4546,7 +4611,7 @@
                                     setShowStylePicker(true);
                                 }}
                                 title={`切換牌面樣式（目前：${currentStyleObj.name}）`}
-                                className="touch-target px-3 py-1.5 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 border border-amber-300/50 text-amber-100 text-xs font-bold shadow-md transition active:scale-95"
+                                className="touch-target px-3 py-1.5 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 border border-amber-300/50 text-amber-100 text-xs font-bold shadow-md transition-transform active:scale-95"
                             >
                                 🀄 {currentStyleObj.name}
                             </button>
@@ -4557,14 +4622,14 @@
                                     setSoundEnabled(v => !v);
                                 }}
                                 title={soundEnabled ? '音效與語音已開啟（兩男兩女）' : '已靜音'}
-                                className="touch-target px-3 py-1.5 rounded-xl bg-black/45 hover:bg-black/65 border border-white/20 text-white text-xs font-bold shadow-md transition active:scale-95"
+                                className="touch-target px-3 py-1.5 rounded-xl bg-black/55 hover:bg-black/70 border border-white/20 text-white text-xs font-bold shadow-md transition-transform active:scale-95"
                             >
                                 {soundEnabled ? '🔊 音效開' : '🔇 靜音'}
                             </button>
                             <button
                                 type="button"
                                 onClick={handleResetMatch}
-                                className="touch-target px-3 py-1.5 rounded-xl bg-black/45 hover:bg-black/65 border border-white/20 text-white text-xs font-bold shadow-md transition active:scale-95"
+                                className="touch-target px-3 py-1.5 rounded-xl bg-black/55 hover:bg-black/70 border border-white/20 text-white text-xs font-bold shadow-md transition-transform active:scale-95"
                             >
                                 重新擲骰
                             </button>
@@ -4612,7 +4677,7 @@
                             <StylePickerModal
                                 currentStyle={tileStyle}
                                 onSelect={handleSelectTileStyle}
-                                onClose={() => setShowStylePicker(false)}
+                                onClose={handleClosePicker}
                             />
                         )}
                     </div>
