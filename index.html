@@ -269,7 +269,7 @@
         }
 
         .land-action-panel {
-            bottom: 17.8dvh;
+            bottom: 20.5dvh;
         }
 
         /* Mobile phone landscape tuning (short, wide screens e.g. 844x390, 915x412, 667x375) */
@@ -327,7 +327,7 @@
             }
 
             .land-action-panel {
-                bottom: 20.5dvh;
+                bottom: 23.5dvh;
             }
 
             .land-badge-h {
@@ -343,6 +343,68 @@
             .land-hud-compact {
                 padding: 2px 7px !important;
             }
+
+            .call-burst-text {
+                font-size: 28px !important;
+                padding: 7px 18px !important;
+            }
+
+            .land-action-btn {
+                min-width: 70px !important;
+                min-height: 52px !important;
+                padding: 7px 14px !important;
+            }
+
+            .land-action-label {
+                font-size: 20px !important;
+            }
+
+            .land-action-tile {
+                width: 24px !important;
+                height: 33px !important;
+            }
+        }
+
+        /* Prominent in-front-of-seat call banner animation (holds clearly for ~2.35s / 2.75s) */
+        @keyframes callBurstInOut {
+            0%   { transform: scale(0.45); opacity: 0; }
+            9%   { transform: scale(1.12); opacity: 1; }
+            15%  { transform: scale(1.0); opacity: 1; }
+            84%  { transform: scale(1.0); opacity: 1; }
+            100% { transform: scale(1.07) translateY(-6px); opacity: 0; }
+        }
+
+        .call-burst-badge {
+            animation: callBurstInOut 2.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            will-change: transform, opacity;
+        }
+
+        .call-burst-badge-hu {
+            animation: callBurstInOut 2.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            will-change: transform, opacity;
+        }
+
+        .call-burst-text {
+            font-family: 'MahjongKai', 'Noto Serif TC', serif;
+            font-size: 40px;
+            line-height: 1.05;
+            padding: 10px 26px;
+        }
+
+        .land-action-btn {
+            min-width: 92px;
+            min-height: 68px;
+            padding: 10px 22px;
+        }
+
+        .land-action-label {
+            font-size: 26px;
+            line-height: 1.05;
+        }
+
+        .land-action-tile {
+            width: 32px;
+            height: 44px;
         }
 
         /* Opening 4-tile dealing swoop & flower replacement bloom animations (GPU-composited) */
@@ -3661,8 +3723,8 @@
                                     : wallIdx === 0
                                         ? '-top-[13px] right-0'
                                         : wallIdx === 1
-                                            ? '-top-[16px] right-0'
-                                            : '-top-[16px] left-0'}
+                                            ? '-top-[16px] left-0'
+                                            : '-top-[16px] right-0'}
                             `}
                         >
                             開門·留{wall.diceSum}墩
@@ -4067,44 +4129,131 @@
             );
         });
 
-        const ActionPanel = memo(({ actions, onAction }) => {
+        const ActionPanel = memo(({ actions, targetTile, onAction }) => {
             if (!actions || actions.length === 0) return null;
 
             return (
-                <div className="absolute land-action-panel left-1/2 -translate-x-1/2 flex gap-[1.6vh] z-50 animate-pop">
-                    {actions.map((act, i) => (
-                        <button
-                            key={i}
-                            onClick={() => onAction(act)}
-                            className={`
-                                touch-target px-[3.2vh] py-[1.6vh] rounded-xl font-bold text-white shadow-xl transition-transform hover:scale-105 active:scale-95 border-2
-                                flex flex-col items-center
-                                ${act.type === 'HU' ? 'bg-gradient-to-b from-red-500 to-red-700 border-white/25' :
-                                    act.type === 'PON' ? 'bg-gradient-to-b from-blue-500 to-blue-700 border-white/25' :
-                                        act.type === 'CHI' ? 'bg-gradient-to-b from-green-500 to-green-700 border-white/25' :
-                                            act.kongType === 'AN_GANG' ? 'bg-gradient-to-b from-indigo-500 to-purple-800 border-amber-300/75' :
-                                                act.type === 'KONG' ? 'bg-gradient-to-b from-purple-500 to-purple-700 border-white/25' :
-                                                    'bg-gray-500 border-white/25'}
-                            `}
-                        >
-                            <span className="text-[2.2vh]">{act.label || act.type}</span>
-                            {act.tiles && (
-                                <div className="flex mt-[0.6vh] scale-90">
-                                    {act.tiles.map((k, idx) => (
-                                        <div key={idx} className="w-[2.6vh] h-[3.6vh] bg-white/15 mx-0.5 rounded-sm">
-                                            <TileArt tileKey={k} />
-                                        </div>
-                                    ))}
+                <div className="absolute land-action-panel left-1/2 -translate-x-1/2 max-w-[94vw] z-50">
+                    <div className="animate-pop bg-[#0a2317]/95 backdrop-blur-md border-2 border-amber-400/65 rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 shadow-[0_16px_44px_rgba(0,0,0,0.82)] flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+                        {targetTile && (
+                            <div className="flex flex-col items-center justify-center pr-2.5 sm:pr-3 border-r border-amber-300/25 shrink-0">
+                                <div className="land-action-tile shadow-md">
+                                    <TileArt tileKey={targetTile.key} />
                                 </div>
-                            )}
+                                <span className="mt-0.5 text-[11px] sm:text-xs font-black text-amber-200 whitespace-nowrap">
+                                    {getTileLabel(targetTile.key)}
+                                </span>
+                            </div>
+                        )}
+                        {actions.map((act, i) => (
+                            <button
+                                key={i}
+                                type="button"
+                                onClick={() => onAction(act)}
+                                className={`
+                                    land-action-btn touch-target rounded-2xl font-black text-white shadow-xl transition-transform hover:scale-105 active:scale-95 border-2
+                                    flex flex-col items-center justify-center gap-1
+                                    ${act.type === 'HU' ? 'bg-gradient-to-b from-amber-400 via-red-500 to-red-700 border-amber-200 shadow-[0_0_22px_rgba(245,158,11,0.55)]' :
+                                        act.type === 'PON' ? 'bg-gradient-to-b from-sky-500 to-blue-700 border-sky-200/70' :
+                                            act.type === 'CHI' ? 'bg-gradient-to-b from-emerald-500 to-emerald-700 border-emerald-200/70' :
+                                                act.kongType === 'AN_GANG' ? 'bg-gradient-to-b from-indigo-500 to-purple-800 border-amber-300/85' :
+                                                    act.type === 'KONG' ? 'bg-gradient-to-b from-purple-500 to-purple-800 border-purple-200/70' :
+                                                        'bg-gray-600 border-white/25'}
+                                `}
+                            >
+                                <span className="land-action-label tracking-wider drop-shadow-sm">{act.label || act.type}</span>
+                                {act.tiles && act.tiles.length > 0 && (
+                                    <div className="flex items-center gap-0.5 bg-black/25 rounded-lg px-1.5 py-0.5">
+                                        {act.tiles.map((k, idx) => (
+                                            <div key={idx} className="land-action-tile shrink-0">
+                                                <TileArt tileKey={k} />
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </button>
+                        ))}
+                        <button
+                            type="button"
+                            onClick={() => onAction({ type: 'SKIP' })}
+                            className="land-action-btn touch-target bg-stone-700/95 hover:bg-stone-600 text-stone-100 rounded-2xl font-black shadow-lg active:scale-95 border-2 border-white/25 flex items-center justify-center"
+                        >
+                            <span className="text-[17px] sm:text-[21px] tracking-wide">略過</span>
                         </button>
-                    ))}
-                    <button
-                        onClick={() => onAction({ type: 'SKIP' })}
-                        className="touch-target px-[2.6vh] py-[1.6vh] bg-gray-700/95 text-white rounded-xl font-bold shadow-lg hover:bg-gray-600 active:scale-95 border-2 border-white/15 text-[2.2vh]"
-                    >
-                        略過
-                    </button>
+                    </div>
+                </div>
+            );
+        });
+
+        // Prominent in-front-of-seat call bursts for 吃 / 碰 / 明槓 / 暗槓 / 補槓 / 胡 / 自摸 / 補花
+        const CallBurstOverlay = memo(({ popups, players, isPortrait = false }) => {
+            const entries = Object.values(popups || {});
+            if (entries.length === 0) return null;
+
+            const seatPositionClass = (seatIdx) => {
+                if (isPortrait) {
+                    if (seatIdx === 0) return 'bottom-[30%] left-1/2 -translate-x-1/2';
+                    if (seatIdx === 1) return 'right-[12%] top-[44%] -translate-y-1/2';
+                    if (seatIdx === 2) return 'top-[14%] left-1/2 -translate-x-1/2';
+                    return 'left-[12%] top-[44%] -translate-y-1/2';
+                }
+                if (seatIdx === 0) return 'bottom-[21dvh] left-1/2 -translate-x-1/2';
+                if (seatIdx === 1) return 'right-[13.5%] top-1/2 -translate-y-1/2';
+                if (seatIdx === 2) return 'top-[15dvh] left-1/2 -translate-x-1/2';
+                return 'left-[13.5%] top-1/2 -translate-y-1/2';
+            };
+
+            const kindThemeClass = (kind) => {
+                switch (kind) {
+                    case 'HU':
+                        return 'from-amber-300 via-orange-500 to-rose-700 border-amber-200 text-amber-50 shadow-[0_0_34px_rgba(251,191,36,0.85)]';
+                    case 'PON':
+                        return 'from-sky-400 via-blue-600 to-indigo-800 border-sky-200 text-white shadow-[0_0_26px_rgba(56,189,248,0.65)]';
+                    case 'CHI':
+                        return 'from-emerald-400 via-emerald-600 to-teal-800 border-emerald-200 text-white shadow-[0_0_26px_rgba(52,211,153,0.65)]';
+                    case 'AN_GANG':
+                        return 'from-indigo-400 via-indigo-700 to-slate-900 border-amber-300 text-amber-100 shadow-[0_0_28px_rgba(251,191,36,0.65)]';
+                    case 'KONG':
+                        return 'from-violet-400 via-purple-600 to-indigo-900 border-amber-200 text-amber-50 shadow-[0_0_28px_rgba(168,85,247,0.65)]';
+                    case 'FLOWER':
+                        return 'from-pink-400 via-rose-500 to-amber-600 border-amber-200 text-amber-50 shadow-[0_0_26px_rgba(244,114,182,0.65)]';
+                    default:
+                        return 'from-amber-400 to-amber-700 border-amber-200 text-white shadow-xl';
+                }
+            };
+
+            return (
+                <div className="absolute inset-0 pointer-events-none z-[45] overflow-hidden">
+                    {entries.map((item) => {
+                        const playerName = players && players[item.seatIdx] ? players[item.seatIdx].name : '';
+                        const isHu = item.kind === 'HU';
+                        return (
+                            <div
+                                key={`${item.seatIdx}-${item.id}`}
+                                className={`absolute ${seatPositionClass(item.seatIdx)} flex flex-col items-center`}
+                            >
+                                <div className={isHu ? 'call-burst-badge-hu' : 'call-burst-badge'}>
+                                    <div
+                                        className={`
+                                            call-burst-text rounded-2xl border-2 bg-gradient-to-b font-black tracking-widest whitespace-nowrap flex items-center gap-1.5
+                                            ${kindThemeClass(item.kind)}
+                                        `}
+                                        style={{ textShadow: '0 2px 6px rgba(0,0,0,0.6)' }}
+                                    >
+                                        {item.kind === 'FLOWER' && <span className="text-[0.75em] leading-none">🌸</span>}
+                                        <span>{item.text}</span>
+                                    </div>
+                                    {playerName && (
+                                        <div className="mt-1 text-center">
+                                            <span className="px-2 py-0.5 rounded-full bg-black/70 border border-amber-300/40 text-amber-200 text-[11px] font-bold shadow">
+                                                {playerName}
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })}
                 </div>
             );
         });
@@ -4375,24 +4524,24 @@
             if (!actions || actions.length === 0) return null;
 
             return (
-                <div className="shrink-0 w-full px-2 py-1 z-40 animate-pop">
-                    <div className="bg-[#122e20]/95 border border-yellow-500/45 rounded-xl px-2 py-1.5 shadow-xl flex flex-wrap items-center justify-center gap-1.5">
+                <div className="shrink-0 w-full px-2 py-1.5 z-40 animate-pop">
+                    <div className="bg-[#0b2619]/95 border-2 border-amber-400/60 rounded-2xl px-2.5 py-2 shadow-[0_12px_32px_rgba(0,0,0,0.72)] flex flex-wrap items-center justify-center gap-2">
                         {targetTile && (
-                            <div className="flex items-center gap-1 pr-2 border-r border-white/15">
-                                <div className="w-[22px] h-[30px] shrink-0">
+                            <div className="flex items-center gap-1.5 pr-2.5 border-r border-amber-300/25">
+                                <div className="w-[28px] h-[39px] shrink-0 shadow">
                                     <PortraitTileImg tileKey={targetTile.key} />
                                 </div>
-                                <span className="text-[11px] font-bold text-yellow-200">{getTileLabel(targetTile.key)}</span>
+                                <span className="text-xs font-black text-amber-200">{getTileLabel(targetTile.key)}</span>
                             </div>
                         )}
 
                         {actions.map((act, i) => {
                             const colorClass =
-                                act.type === 'HU' ? 'bg-gradient-to-b from-red-500 to-red-700 border-white/25' :
-                                act.type === 'PON' ? 'bg-gradient-to-b from-blue-500 to-blue-700 border-white/25' :
-                                act.type === 'CHI' ? 'bg-gradient-to-b from-green-500 to-green-700 border-white/25' :
-                                act.kongType === 'AN_GANG' ? 'bg-gradient-to-b from-indigo-500 to-purple-800 border-amber-300/75' :
-                                act.type === 'KONG' ? 'bg-gradient-to-b from-purple-500 to-purple-700 border-white/25' :
+                                act.type === 'HU' ? 'bg-gradient-to-b from-amber-400 via-red-500 to-red-700 border-amber-200 shadow-[0_0_16px_rgba(245,158,11,0.5)]' :
+                                act.type === 'PON' ? 'bg-gradient-to-b from-sky-500 to-blue-700 border-sky-200/70' :
+                                act.type === 'CHI' ? 'bg-gradient-to-b from-emerald-500 to-emerald-700 border-emerald-200/70' :
+                                act.kongType === 'AN_GANG' ? 'bg-gradient-to-b from-indigo-500 to-purple-800 border-amber-300/85' :
+                                act.type === 'KONG' ? 'bg-gradient-to-b from-purple-500 to-purple-800 border-purple-200/70' :
                                 'bg-gray-600 border-white/25';
 
                             const label =
@@ -4404,13 +4553,13 @@
                                     key={i}
                                     type="button"
                                     onClick={() => onAction(act)}
-                                    className={`${colorClass} touch-target min-h-[40px] px-3 py-1 rounded-xl font-bold text-white border shadow-lg active:scale-95 transition-transform flex items-center gap-1`}
+                                    className={`${colorClass} touch-target min-h-[50px] min-w-[64px] px-4 py-2 rounded-2xl font-black text-white border-2 shadow-xl active:scale-95 transition-transform flex items-center justify-center gap-1.5`}
                                 >
-                                    <span className="text-sm">{label}</span>
+                                    <span className="text-lg tracking-wide drop-shadow-sm">{label}</span>
                                     {act.tiles && act.tiles.length > 0 && (
-                                        <div className="flex items-center gap-0.5 bg-black/25 rounded px-1 py-0.5">
+                                        <div className="flex items-center gap-0.5 bg-black/25 rounded-lg px-1 py-0.5">
                                             {act.tiles.map((k, idx) => (
-                                                <div key={idx} className="w-[16px] h-[22px] shrink-0">
+                                                <div key={idx} className="w-[22px] h-[30px] shrink-0">
                                                     <PortraitTileImg tileKey={k} />
                                                 </div>
                                             ))}
@@ -4423,7 +4572,7 @@
                         <button
                             type="button"
                             onClick={() => onAction({ type: 'SKIP' })}
-                            className="touch-target min-h-[40px] px-3 py-1 bg-gray-600/90 text-white rounded-xl font-bold border border-white/15 shadow active:scale-95 text-sm"
+                            className="touch-target min-h-[50px] px-4 py-2 bg-stone-700/95 text-stone-100 rounded-2xl font-black border-2 border-white/25 shadow-lg active:scale-95 text-base"
                         >
                             略過
                         </button>
@@ -5447,7 +5596,7 @@
                             message: `${p.name} ${kongLabel}！（尾端補牌）`,
                             validActions: [],
                             humanSkipped: false,
-                            lastActionEvent: { seq: (state.lastActionEvent?.seq || 0) + 1, playerIdx, actionType: 'KONG', isSelfDraw: false },
+                            lastActionEvent: { seq: (state.lastActionEvent?.seq || 0) + 1, playerIdx, actionType: 'KONG', kongType, isSelfDraw: false },
                             lastFlowerEvent: kongFlowers.length > 0
                                 ? {
                                     seq: (state.lastFlowerEvent?.seq || 0) + 1,
@@ -5517,6 +5666,58 @@
             }
         }
 
+        // Taiwanese Mahjong interrupt priority: HU (3) > KONG/PON (2) > CHI (1) > NONE (0)
+        // Equal HU priority follows counter-clockwise 截胡 order from the discarder.
+        function getInterruptPriority(actionType) {
+            if (actionType === 'HU') return 3;
+            if (actionType === 'KONG' || actionType === 'PON') return 2;
+            if (actionType === 'CHI') return 1;
+            return 0;
+        }
+
+        function getFilteredHumanInterruptActions(state, discard, aiInterrupt) {
+            if (!discard || state.lastDiscardPlayer === 0) return [];
+            const p0 = state.players[0];
+            const aiPriority = aiInterrupt && aiInterrupt.action ? getInterruptPriority(aiInterrupt.action.type) : 0;
+            const actions = [];
+
+            // 1. HU (priority 3): suppressed only when an AI earlier in counter-clockwise 截胡 order also wins
+            if (checkRegularWin([...p0.tiles.map(t => t.key), discard.key])) {
+                let blockedByEarlierHu = false;
+                if (aiPriority === 3 && aiInterrupt) {
+                    const humanDist = (0 - state.lastDiscardPlayer + 4) % 4;
+                    const aiDist = (aiInterrupt.playerIdx - state.lastDiscardPlayer + 4) % 4;
+                    if (aiDist < humanDist) blockedByEarlierHu = true;
+                }
+                if (!blockedByEarlierHu) {
+                    actions.push({ type: 'HU', label: '胡', targetTile: discard });
+                }
+            }
+
+            // 2. 明槓 & 碰 (priority 2): suppressed if any other player will HU
+            if (aiPriority < 3) {
+                if (state.wall && state.wall.remaining > DEAD_WALL_TILES) {
+                    const kongs = getKongOptions(p0.tiles, discard, false);
+                    kongs.forEach(k => actions.push({ ...k, label: '明槓', tiles: [discard.key] }));
+                }
+
+                const count = p0.tiles.filter(t => t.key === discard.key).length;
+                if (count >= 2) {
+                    actions.push({ type: 'PON', label: '碰', targetTile: discard });
+                }
+            }
+
+            // 3. 吃 (priority 1, only from 上家 seat 3): suppressed if any other player will PON / KONG / HU
+            if (state.lastDiscardPlayer === 3 && aiPriority < 2) {
+                const chiOpts = getChiOptions(p0.tiles, discard);
+                chiOpts.forEach(opt => {
+                    actions.push({ type: 'CHI', targetTile: discard, chiTiles: opt, label: '吃', tiles: opt });
+                });
+            }
+
+            return actions;
+        }
+
         // --- Main App ---
 
         const MahjongGame = () => {
@@ -5536,11 +5737,48 @@
             const [assetsReady, setAssetsReady] = useState(false);
             const [startingMatch, setStartingMatch] = useState(false);
             const startingMatchRef = useRef(false);
+            const [callPopups, setCallPopups] = useState({});
+            const callPopupTimersRef = useRef({});
+            const callPopupSeqRef = useRef(0);
             const lastSpokenSeqRef = useRef(0);
             const lastDealBatchSeqRef = useRef(0);
             const lastFlowerSeqRef = useRef(0);
             const lastDiscardUidRef = useRef(null);
             const isPortrait = useIsPortrait();
+
+            const clearAllCallPopups = useCallback(() => {
+                Object.values(callPopupTimersRef.current).forEach((t) => clearTimeout(t));
+                callPopupTimersRef.current = {};
+                setCallPopups({});
+            }, []);
+
+            const triggerCallPopup = useCallback((seatIdx, text, kind, durationMs = 2350) => {
+                if (seatIdx == null || seatIdx < 0 || !text) return;
+                const id = ++callPopupSeqRef.current;
+                if (callPopupTimersRef.current[seatIdx]) {
+                    clearTimeout(callPopupTimersRef.current[seatIdx]);
+                }
+                setCallPopups((prev) => ({
+                    ...prev,
+                    [seatIdx]: { id, seatIdx, text, kind }
+                }));
+                callPopupTimersRef.current[seatIdx] = setTimeout(() => {
+                    delete callPopupTimersRef.current[seatIdx];
+                    setCallPopups((prev) => {
+                        if (!prev[seatIdx] || prev[seatIdx].id !== id) return prev;
+                        const next = { ...prev };
+                        delete next[seatIdx];
+                        return next;
+                    });
+                }, durationMs);
+            }, []);
+
+            useEffect(() => {
+                return () => {
+                    Object.values(callPopupTimersRef.current).forEach((t) => clearTimeout(t));
+                    callPopupTimersRef.current = {};
+                };
+            }, []);
 
             const handleSelectTileStyle = useCallback((id) => {
                 if (!TILE_STYLE_MAP[id]) return;
@@ -5610,12 +5848,13 @@
                 SoundEngine.setEnabled(soundEnabled);
             }, [soundEnabled]);
 
-            // Dice roll sound
+            // Dice roll sound + clear stale call banners from previous round
             useEffect(() => {
                 if (state.state === 'ROLLING_DICE') {
+                    clearAllCallPopups();
                     SoundEngine.playDiceRoll();
                 }
-            }, [state.state, state.dice]);
+            }, [state.state, state.dice, clearAllCallPopups]);
 
             // Rapid 4-tile dealing clack cascade during opening deal
             useEffect(() => {
@@ -5628,14 +5867,16 @@
                 }
             }, [state.recentDealBatch, state.state]);
 
-            // Flower replacement voice ("補花！") & floral chime
+            // Flower replacement voice ("補花！") & prominent in-front-of-seat banner
             useEffect(() => {
                 const ev = state.lastFlowerEvent;
                 if (ev && ev.seq !== lastFlowerSeqRef.current) {
                     lastFlowerSeqRef.current = ev.seq;
                     SoundEngine.speakFlower(ev.playerIdx);
+                    const flowerText = ev.count > 1 ? `補花×${ev.count}` : '補花';
+                    triggerCallPopup(ev.playerIdx, flowerText, 'FLOWER', 2350);
                 }
-            }, [state.lastFlowerEvent]);
+            }, [state.lastFlowerEvent, triggerCallPopup]);
 
             // Discard tile clack + 4-voice spoken tile name (for AI discards; human discards play synchronously on click)
             useEffect(() => {
@@ -5650,14 +5891,35 @@
                 }
             }, [state.lastDiscard, state.lastDiscardPlayer]);
 
-            // 4-player (2M/2F) voice calls for 吃 / 碰 / 槓 / 胡 / 自摸
+            // 4-player (2M/2F) voice calls + prominent in-front-of-seat banner for 吃 / 碰 / 槓 / 胡 / 自摸
             useEffect(() => {
                 const ev = state.lastActionEvent;
                 if (ev && ev.seq !== lastSpokenSeqRef.current) {
                     lastSpokenSeqRef.current = ev.seq;
                     SoundEngine.speakAction(ev.playerIdx, ev.actionType, ev.isSelfDraw);
+                    let text = '';
+                    let kind = ev.actionType;
+                    let duration = 2350;
+                    if (ev.actionType === 'CHI') {
+                        text = '吃';
+                    } else if (ev.actionType === 'PON') {
+                        text = '碰';
+                    } else if (ev.actionType === 'KONG') {
+                        if (ev.kongType === 'AN_GANG') {
+                            text = '暗槓';
+                            kind = 'AN_GANG';
+                        } else if (ev.kongType === 'BU_GANG') {
+                            text = '補槓';
+                        } else {
+                            text = '明槓';
+                        }
+                    } else if (ev.actionType === 'HU') {
+                        text = ev.isSelfDraw ? '自摸' : '胡';
+                        duration = 2750;
+                    }
+                    if (text) triggerCallPopup(ev.playerIdx, text, kind, duration);
                 }
-            }, [state.lastActionEvent]);
+            }, [state.lastActionEvent, triggerCallPopup]);
 
             useEffect(() => {
                 if (state.state !== 'DISCARD' || state.turn !== 0) {
@@ -5748,31 +6010,14 @@
                     const discard = state.lastDiscard;
                     if (!discard) return;
 
+                    if (state.lastDiscardPlayer !== 0 && !state.humanSkipped && state.validActions.length > 0) {
+                        return;
+                    }
+
+                    const aiInterrupt = MahjongAI.chooseInterrupt(state, discard, state.lastDiscardPlayer);
+
                     if (state.lastDiscardPlayer !== 0 && !state.humanSkipped) {
-                        const p0 = state.players[0];
-                        const possibleActions = [];
-
-                        if (checkRegularWin([...p0.tiles.map(t => t.key), discard.key])) {
-                            possibleActions.push({ type: 'HU', label: '胡', targetTile: discard });
-                        }
-
-                        if (state.wall && state.wall.remaining > DEAD_WALL_TILES) {
-                            const kongs = getKongOptions(p0.tiles, discard, false);
-                            kongs.forEach(k => possibleActions.push({ ...k, label: '明槓', tiles: [discard.key] }));
-                        }
-
-                        const count = p0.tiles.filter(t => t.key === discard.key).length;
-                        if (count >= 2) {
-                            possibleActions.push({ type: 'PON', label: '碰', targetTile: discard });
-                        }
-
-                        if (state.lastDiscardPlayer === 3) {
-                            const chiOpts = getChiOptions(p0.tiles, discard);
-                            chiOpts.forEach(opt => {
-                                possibleActions.push({ type: 'CHI', targetTile: discard, chiTiles: opt, label: '吃', tiles: opt });
-                            });
-                        }
-
+                        const possibleActions = getFilteredHumanInterruptActions(state, discard, aiInterrupt);
                         if (possibleActions.length > 0) {
                             dispatch({ type: 'SET_VALID_ACTIONS', actions: possibleActions });
                             return;
@@ -5780,13 +6025,12 @@
                     }
 
                     timer = setTimeout(() => {
-                        const interrupt = MahjongAI.chooseInterrupt(state, discard, state.lastDiscardPlayer);
-                        if (interrupt) {
-                            const act = interrupt.action;
+                        if (aiInterrupt) {
+                            const act = aiInterrupt.action;
                             dispatch({
                                 type: 'EXECUTE_ACTION',
                                 actionType: act.type,
-                                playerIdx: interrupt.playerIdx,
+                                playerIdx: aiInterrupt.playerIdx,
                                 targetTile: discard,
                                 chiTiles: act.chiTiles,
                                 kongType: act.kongType
@@ -6025,6 +6269,8 @@
 
                             <DealFlowerBanner state={state} onSkip={handleSkipOpening} />
 
+                            <CallBurstOverlay popups={callPopups} players={state.players} isPortrait />
+
                             {showDiceOverlay && state.wall && (
                                 <DiceRollOverlay
                                     dice={state.dice}
@@ -6132,9 +6378,12 @@
                         {/* Opening 4-Tile Dealing & Flower Replacement Banner */}
                         <DealFlowerBanner state={state} onSkip={handleSkipOpening} />
 
+                        {/* Prominent In-Front-Of-Seat Call Bursts (吃 / 碰 / 槓 / 胡 / 補花) */}
+                        <CallBurstOverlay popups={callPopups} players={state.players} />
+
                         {/* Action Panel */}
                         {showActions ? (
-                            <ActionPanel actions={state.validActions} onAction={handleAction} />
+                            <ActionPanel actions={state.validActions} targetTile={actionTargetTile} onAction={handleAction} />
                         ) : null}
 
                         {/* Dice Roll Animation Overlay */}
