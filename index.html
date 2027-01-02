@@ -191,26 +191,158 @@
             transform: translate3d(0, -3px, 0) scale(0.97);
         }
 
-        /* Full-width responsive human hand tiles in Landscape mode */
+        /* Landscape table shell (respects phone safe-area notch insets in landscape) */
+        .land-table-shell {
+            padding: 1dvh;
+            padding-left: max(1dvh, env(safe-area-inset-left));
+            padding-right: max(1dvh, env(safe-area-inset-right));
+        }
+
+        .land-table-frame {
+            border-radius: 3dvh;
+            border-width: 1.2dvh;
+        }
+
+        /* Full-width responsive human hand tiles in Landscape mode (uses container width inside felt) */
         .land-human-tile {
-            width: min(9.6vh, calc((95vw - 24px) / var(--human-slots, 17.5)));
+            width: min(13.8dvh, calc((99cqw - 10px) / var(--human-slots, 17.0)));
             aspect-ratio: 7 / 9.8;
         }
 
         .land-human-exposed-tile {
-            width: min(7.0vh, calc((95vw - 24px) / var(--human-slots, 17.5) * 0.72));
+            width: min(10.0dvh, calc((99cqw - 10px) / var(--human-slots, 17.0) * 0.72));
             aspect-ratio: 7 / 9.8;
         }
 
         /* Auto-fit top opponent hand inside the gap between top-left HUD and top-right buttons */
         .land-top-tile {
-            width: min(4.9vh, calc((98cqw - 14px) / var(--top-slots, 16.5)));
+            width: min(5.4dvh, calc((98cqw - 12px) / var(--top-slots, 16.5)));
             aspect-ratio: 7 / 9.8;
         }
 
         .land-top-exposed-tile {
-            width: min(4.4vh, calc((98cqw - 14px) / var(--top-slots, 16.5) * 0.86));
+            width: min(4.6dvh, calc((98cqw - 12px) / var(--top-slots, 16.5) * 0.86));
             aspect-ratio: 7 / 9.8;
+        }
+
+        /* Larger Left & Right opponent hand tiles */
+        .land-side-tile {
+            width: min(11.4dvh, 6.4vw);
+            height: min(8.0dvh, 4.5vw);
+            margin-top: -1.45dvh;
+            margin-bottom: -1.45dvh;
+        }
+
+        .land-side-exposed-tile {
+            width: min(8.8dvh, 5.0vw);
+            height: min(6.2dvh, 3.5vw);
+            margin-top: -0.75dvh;
+            margin-bottom: -0.75dvh;
+        }
+
+        .land-side-hand-left {
+            left: 0.45vw;
+            top: 5.2dvh;
+            bottom: 14.8dvh;
+        }
+
+        .land-side-hand-right {
+            right: 0.45vw;
+            top: 5.2dvh;
+            bottom: 14.8dvh;
+        }
+
+        /* Tight arena padding hugging left/right hands + exposed sets, maximizing center 海底 width */
+        .land-arena-pad {
+            padding: 7.8dvh min(13.0vw, 166px) 14.8dvh;
+        }
+
+        .land-discard-mat {
+            max-width: min(76vw, 1040px);
+            max-height: min(53dvh, 460px);
+        }
+
+        .land-discard-tile {
+            width: min(5.4dvh, 3.3vw);
+            height: min(7.5dvh, 4.6vw);
+            margin: 0.12dvh;
+        }
+
+        .land-action-panel {
+            bottom: 17.8dvh;
+        }
+
+        /* Mobile phone landscape tuning (short, wide screens e.g. 844x390, 915x412, 667x375) */
+        @media (max-height: 520px) {
+            .land-table-shell {
+                padding: 3px;
+                padding-left: max(3px, env(safe-area-inset-left));
+                padding-right: max(3px, env(safe-area-inset-right));
+            }
+
+            .land-table-frame {
+                border-radius: 14px;
+                border-width: 4px;
+            }
+
+            .land-side-tile {
+                width: min(12.2dvh, 6.2vw);
+                height: min(8.5dvh, 4.35vw);
+                margin-top: -2.05dvh;
+                margin-bottom: -2.05dvh;
+            }
+
+            .land-side-exposed-tile {
+                width: min(9.4dvh, 4.8vw);
+                height: min(6.6dvh, 3.4vw);
+                margin-top: -1.1dvh;
+                margin-bottom: -1.1dvh;
+            }
+
+            .land-side-hand-left {
+                left: 3px;
+                top: 4.5dvh;
+                bottom: 18.2dvh;
+            }
+
+            .land-side-hand-right {
+                right: 3px;
+                top: 4.5dvh;
+                bottom: 18.2dvh;
+            }
+
+            .land-arena-pad {
+                padding: 8.4dvh min(11.6vw, 98px) 18.2dvh;
+            }
+
+            .land-discard-mat {
+                max-width: none;
+                max-height: 100%;
+            }
+
+            .land-discard-tile {
+                width: min(7.2dvh, 3.6vw);
+                height: min(10.0dvh, 5.0vw);
+                margin: 1px;
+            }
+
+            .land-action-panel {
+                bottom: 20.5dvh;
+            }
+
+            .land-badge-h {
+                padding: 1px 7px !important;
+                gap: 4px !important;
+            }
+
+            .land-badge-v {
+                padding: 2px 5px !important;
+                border-radius: 10px !important;
+            }
+
+            .land-hud-compact {
+                padding: 2px 7px !important;
+            }
         }
 
         /* Opening 4-tile dealing swoop & flower replacement bloom animations (GPU-composited) */
@@ -3403,8 +3535,8 @@
             const st = TILE_STYLE_MAP[styleId] || TILE_STYLE_MAP.classic;
             const count = (topTaken ? 0 : 1) + (bottomTaken ? 0 : 1);
             const sizeCls = isHorizontalWall
-                ? 'w-[min(2.9vw,38px)] h-[min(3.4vh,28px)]'
-                : 'w-[min(2.5vw,32px)] h-[min(2.2vh,19px)]';
+                ? 'w-[min(3.5vw,44px)] h-[min(3.0dvh,26px)]'
+                : 'w-[min(2.3vw,30px)] h-[min(1.92dvh,18px)]';
 
             if (count === 0) {
                 return (
@@ -3523,20 +3655,24 @@
                     {isOpenWall && (
                         <div
                             className={`
-                                absolute z-30 px-2 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[10px] font-black shadow-lg whitespace-nowrap border border-amber-100 pointer-events-none
-                                ${isHorizontalWall
-                                    ? 'top-1/2 -translate-y-1/2 -right-[84px]'
-                                    : '-top-[20px] left-1/2 -translate-x-1/2'}
+                                absolute z-30 px-1.5 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[9px] font-black shadow-lg whitespace-nowrap border border-amber-100 pointer-events-none
+                                ${wallIdx === 2
+                                    ? '-top-[14px] right-0'
+                                    : wallIdx === 0
+                                        ? '-top-[13px] right-0'
+                                        : wallIdx === 1
+                                            ? '-top-[16px] right-0'
+                                            : '-top-[16px] left-0'}
                             `}
                         >
-                            開門 · 留{wall.diceSum}墩
+                            開門·留{wall.diceSum}墩
                         </div>
                     )}
 
                     <div
                         className={`
-                            flex ${isHorizontalWall ? 'flex-row gap-[2px]' : 'flex-col gap-[1.5px]'}
-                            p-[4px] rounded-lg
+                            flex ${isHorizontalWall ? 'flex-row gap-[2px]' : 'flex-col gap-[1px]'}
+                            p-[3px] rounded-lg
                             ${isOpenWall ? 'bg-amber-400/15 ring-1 ring-amber-400/60' : 'bg-black/20 ring-1 ring-white/10'}
                         `}
                         title={`${PLAYER_NAMES[wallIdx]}牌山：剩餘 ${wallRemaining} / 36 張`}
@@ -3596,25 +3732,25 @@
 
             if (size === 'human') {
                 sizeClass = 'land-human-tile';
-                marginClass = 'mx-[0.12vw]';
+                marginClass = 'mx-[0.1vw]';
             } else if (size === 'humanSmall') {
                 sizeClass = 'land-human-exposed-tile';
-                marginClass = 'mx-[0.08vw]';
+                marginClass = 'mx-[0.06vw]';
             } else if (size === 'side') {
-                sizeClass = 'w-[min(8.2vh,4.9vw)] h-[min(5.7vh,3.4vw)]';
-                marginClass = '-my-[0.95vh]';
+                sizeClass = 'land-side-tile';
+                marginClass = '';
             } else if (size === 'sideSmall') {
-                sizeClass = 'w-[min(6.4vh,3.8vw)] h-[min(4.5vh,2.7vw)]';
-                marginClass = '-my-[0.55vh]';
+                sizeClass = 'land-side-exposed-tile';
+                marginClass = '';
             } else if (size === 'top') {
                 sizeClass = 'land-top-tile';
-                marginClass = 'mx-[0.1vw]';
+                marginClass = 'mx-[0.08vw]';
             } else if (size === 'topSmall') {
                 sizeClass = 'land-top-exposed-tile';
-                marginClass = 'mx-[0.07vw]';
+                marginClass = 'mx-[0.06vw]';
             } else if (size === 'tiny') {
-                sizeClass = 'w-[min(5.2vh,3.2vw)] h-[min(7.2vh,4.4vw)]';
-                marginClass = 'm-[0.12vh]';
+                sizeClass = 'land-discard-tile';
+                marginClass = '';
             } else if (size === 'small') {
                 sizeClass = isHorizontal
                     ? 'w-[min(6.4vh,3.8vw)] h-[min(4.5vh,2.7vw)]'
@@ -3649,7 +3785,7 @@
                 >
                     <TileArt tileKey={tile.key} rotated={isHorizontal} />
                     {isNew && (
-                        <span className="absolute -top-[1.1vh] -right-[0.3vh] px-1.5 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[1.15vh] font-black leading-none shadow pointer-events-none">
+                        <span className="absolute top-[2px] right-[2px] px-1 py-[1px] rounded-full bg-amber-400 text-stone-950 text-[9px] font-black leading-none shadow pointer-events-none">
                             新
                         </span>
                     )}
@@ -3665,14 +3801,14 @@
                 <div
                     className={`
                         rounded-full border shadow-md whitespace-nowrap flex items-center justify-center gap-1.5
-                        ${vertical ? 'flex-col px-2.5 py-1.5 rounded-2xl gap-0.5' : 'px-3 py-1'}
+                        ${vertical ? 'land-badge-v flex-col px-2 py-1 rounded-2xl gap-0.5' : 'land-badge-h px-3 py-1'}
                         ${isTurn
                             ? 'bg-yellow-600 border-yellow-300 text-white shadow-[0_0_14px_rgba(234,179,8,0.65)] scale-105'
                             : 'bg-black/60 border-white/20 text-white/95'}
                     `}
                 >
-                    <div className="flex items-center gap-1 text-xs font-bold">
-                        <span className={`px-1 py-[0.5px] rounded text-[10px] font-black ${isBanker ? 'bg-red-600 text-white' : 'bg-white/20 text-amber-200'}`}>
+                    <div className="flex items-center gap-1 text-[11px] font-bold">
+                        <span className={`px-1 py-[0.5px] rounded text-[9.5px] font-black ${isBanker ? 'bg-red-600 text-white' : 'bg-white/20 text-amber-200'}`}>
                             {seatWind}{isBanker ? '·莊' : ''}
                         </span>
                         <span>{player.name}</span>
@@ -3682,7 +3818,7 @@
                             </span>
                         )}
                     </div>
-                    <span className="text-[11px] font-mono font-bold text-amber-200/95">
+                    <span className="text-[10.5px] font-mono font-bold text-amber-200/95">
                         {formatMoney(money)}
                     </span>
                 </div>
@@ -3699,8 +3835,8 @@
             const hasExposed = player.flowers.length > 0 || player.openSets.length > 0;
             const humanSlots = isHuman
                 ? Math.max(
-                    17.5,
-                    player.tiles.length + player.flowers.length * 0.74 + openTileCount * 0.76 + (hasExposed ? 0.85 : 0.45)
+                    17.0,
+                    player.tiles.length + player.flowers.length * 0.72 + openTileCount * 0.74 + (hasExposed ? 0.6 : 0.35)
                 )
                 : undefined;
             const topSlots = isTop
@@ -3721,33 +3857,33 @@
             let containerClass = "flex";
             if (position === 0) containerClass = "flex flex-row items-end justify-center w-full";
             if (position === 2) containerClass = "flex flex-row-reverse items-start justify-center w-full";
-            if (position === 1) containerClass = "flex flex-row items-center justify-center h-full gap-[0.4vw]";
-            if (position === 3) containerClass = "flex flex-row-reverse items-center justify-center h-full gap-[0.4vw]";
+            if (position === 1) containerClass = "flex flex-row items-center justify-center h-full gap-[0.35vw]";
+            if (position === 3) containerClass = "flex flex-row-reverse items-center justify-center h-full gap-[0.35vw]";
 
             const exposedAlignment = isSide
                 ? 'justify-center items-center'
                 : (isTop ? 'items-start' : 'items-end');
 
             const wrapperStyle = isHuman
-                ? { '--human-slots': humanSlots }
+                ? { containerType: 'inline-size', '--human-slots': humanSlots }
                 : (isTop ? { containerType: 'inline-size', '--top-slots': topSlots } : undefined);
 
             return (
                 <div
                     className={`absolute pointer-events-none ${
-                        position === 0 ? 'bottom-[0.7vh] inset-x-[1vw] z-20' :
-                        position === 2 ? 'top-[0.8vh] left-[max(176px,14.5%)] right-[max(244px,20%)] z-10' :
-                        position === 1 ? 'right-[0.8vw] top-[6.2vh] bottom-[14.2vh] z-10' :
-                        'left-[0.8vw] top-[6.2vh] bottom-[14.2vh] z-10'
+                        position === 0 ? 'bottom-[0.45dvh] inset-x-[0.5vw] z-20' :
+                        position === 2 ? 'top-[0.6dvh] left-[max(158px,13.5%)] right-[max(222px,18.5%)] z-10' :
+                        position === 1 ? 'land-side-hand-right z-10' :
+                        'land-side-hand-left z-10'
                     }`}
                     style={wrapperStyle}
                 >
                     <div className={`${containerClass} pointer-events-auto`}>
                         {/* Exposed Zone (Flowers + Sets) */}
                         {hasExposed && (
-                            <div className={`flex ${isSide ? 'flex-col gap-[0.6vh]' : (isHuman ? 'flex-row gap-[0.6vw] mr-[1.0vw]' : 'flex-row gap-[0.4vw] ml-[0.7vw]')} ${exposedAlignment}`}>
+                            <div className={`flex ${isSide ? 'flex-col gap-[0.5vh]' : (isHuman ? 'flex-row gap-[0.5vw] mr-[0.8vw]' : 'flex-row gap-[0.4vw] ml-[0.7vw]')} ${exposedAlignment}`}>
                                 {player.flowers.length > 0 && (
-                                    <div className={`flex ${isSide ? 'flex-col gap-[0.15vh]' : 'flex-row gap-[0.12vw]'} bg-amber-500/15 border border-amber-300/25 p-[0.3vh] rounded-md`}>
+                                    <div className={`flex ${isSide ? 'flex-col gap-[0.15vh]' : 'flex-row gap-[0.1vw]'} bg-amber-500/15 border border-amber-300/25 p-[0.25vh] rounded-md`}>
                                         {player.flowers.map((t, i) => {
                                             const flowerIdx = recentFlowerUids ? recentFlowerUids.indexOf(t.uid) : -1;
                                             return (
@@ -3767,7 +3903,7 @@
                                     return (
                                         <div
                                             key={si}
-                                            className={`relative flex ${isSide ? 'flex-col' : 'flex-row'} p-[0.35vh] rounded-lg ${isAnGang ? 'bg-indigo-950/60 border border-amber-300/45' : 'bg-black/25'}`}
+                                            className={`relative flex ${isSide ? 'flex-col' : 'flex-row'} p-[0.3vh] rounded-lg ${isAnGang ? 'bg-indigo-950/60 border border-amber-300/45' : 'bg-black/25'}`}
                                             title={isAnGang ? (isHuman ? `暗槓（${getTileLabel(set[0].key)}）· 不破門清` : '他家暗槓（不公開牌面）') : undefined}
                                         >
                                             {set.map((t, ti) => {
@@ -3796,7 +3932,7 @@
                                 return (
                                     <div
                                         key={t.uid}
-                                        className={`${isNewTile && i > 0 ? 'ml-[0.8vw]' : ''} ${dealIdx !== -1 ? dealAnimCls : ''} ${isHighlightedFlower ? 'tile-flower-highlight transition-transform' : ''}`}
+                                        className={`${isNewTile && i > 0 ? 'ml-[0.65vw]' : ''} ${dealIdx !== -1 ? dealAnimCls : ''} ${isHighlightedFlower ? 'tile-flower-highlight transition-transform' : ''}`}
                                         style={dealIdx !== -1 ? { animationDelay: `${dealIdx * 28}ms` } : undefined}
                                     >
                                         <Tile
@@ -3832,8 +3968,8 @@
                 : '';
 
             return (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none pt-[7.6vh] pb-[14.2vh] px-[min(10.2vw,132px)]">
-                    <div className="flex flex-col items-center justify-center gap-[0.65vh] w-full h-full">
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none land-arena-pad">
+                    <div className="flex flex-col items-center justify-center gap-[0.45dvh] w-full h-full">
                         {/* Top Player Nameplate */}
                         <div className="pointer-events-auto shrink-0">
                             <LandscapePlayerBadge
@@ -3850,29 +3986,17 @@
                             <WallStrip wall={wall} wallIdx={2} />
                         </div>
 
-                        {/* Middle Band: Left Badge + Left Wall + Center Discard Mat + Right Wall + Right Badge */}
-                        <div className="flex items-center justify-center gap-[0.75vw] flex-1 min-h-0 w-full">
-                            {/* Left Player Nameplate */}
-                            <div className="pointer-events-auto shrink-0">
-                                <LandscapePlayerBadge
-                                    player={state.players[3]}
-                                    seatIdx={3}
-                                    bankerIdx={state.banker}
-                                    isTurn={state.turn === 3}
-                                    money={state.playerMoney[3]}
-                                    vertical
-                                />
-                            </div>
-
+                        {/* Middle Band: Left Wall + Expanded Center Discard Mat + Right Wall */}
+                        <div className="flex items-center justify-center gap-[0.65vw] flex-1 min-h-0 w-full">
                             {/* Left Wall (電腦(左)牌山) */}
                             <div className="shrink-0">
                                 <WallStrip wall={wall} wallIdx={3} />
                             </div>
 
-                            {/* Center Discard Mat (Expanded 海底) */}
-                            <div className="flex-1 max-w-[min(62vw,820px)] min-w-[200px] h-full max-h-[min(51vh,425px)] bg-green-800/90 rounded-xl border-[0.5vh] border-yellow-800/60 shadow-[inset_0_0_20px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden pointer-events-auto">
-                                <div className="shrink-0 flex items-center justify-between px-3 py-1 bg-black/25 border-b border-white/10 text-[11px]">
-                                    <div className="flex items-center gap-2 text-emerald-100/85">
+                            {/* Center Discard Mat (Expanded Full-Width 海底) */}
+                            <div className="flex-1 land-discard-mat min-w-[200px] h-full bg-green-800/90 rounded-xl border-[0.45vh] border-yellow-800/60 shadow-[inset_0_0_20px_rgba(0,0,0,0.5)] flex flex-col overflow-hidden pointer-events-auto">
+                                <div className="shrink-0 flex items-center justify-between px-2.5 py-0.5 bg-black/25 border-b border-white/10 text-[11px]">
+                                    <div className="flex items-center gap-1.5 text-emerald-100/85">
                                         <span className="font-bold">海底 {state.discards.length}</span>
                                         <span className="text-white/35">·</span>
                                         <span className="font-mono text-[10.5px]">
@@ -3892,7 +4016,7 @@
                                 </div>
                                 <div
                                     ref={scrollRef}
-                                    className="flex-1 min-h-0 overflow-y-auto thin-scroll p-[1.1vh] flex flex-wrap content-start gap-[0.35vh]"
+                                    className="flex-1 min-h-0 overflow-y-auto thin-scroll p-[0.8dvh] flex flex-wrap content-start gap-[0.25dvh]"
                                 >
                                     {state.discards.map((t, i) => {
                                         const isLatest = lastDiscard && t.uid === lastDiscard.uid && i === state.discards.length - 1;
@@ -3907,18 +4031,6 @@
                             <div className="shrink-0">
                                 <WallStrip wall={wall} wallIdx={1} />
                             </div>
-
-                            {/* Right Player Nameplate */}
-                            <div className="pointer-events-auto shrink-0">
-                                <LandscapePlayerBadge
-                                    player={state.players[1]}
-                                    seatIdx={1}
-                                    bankerIdx={state.banker}
-                                    isTurn={state.turn === 1}
-                                    money={state.playerMoney[1]}
-                                    vertical
-                                />
-                            </div>
                         </div>
 
                         {/* Bottom Wall (自家牌山) */}
@@ -3926,14 +4038,28 @@
                             <WallStrip wall={wall} wallIdx={0} />
                         </div>
 
-                        {/* Bottom Player Nameplate */}
-                        <div className="pointer-events-auto shrink-0">
+                        {/* Bottom Nameplate Row: Left Player | Human Player | Right Player (zero collision with side flowers/sets) */}
+                        <div className="pointer-events-auto shrink-0 w-full flex items-center justify-between gap-2 px-0.5">
+                            <LandscapePlayerBadge
+                                player={state.players[3]}
+                                seatIdx={3}
+                                bankerIdx={state.banker}
+                                isTurn={state.turn === 3}
+                                money={state.playerMoney[3]}
+                            />
                             <LandscapePlayerBadge
                                 player={state.players[0]}
                                 seatIdx={0}
                                 bankerIdx={state.banker}
                                 isTurn={state.turn === 0}
                                 money={state.playerMoney[0]}
+                            />
+                            <LandscapePlayerBadge
+                                player={state.players[1]}
+                                seatIdx={1}
+                                bankerIdx={state.banker}
+                                isTurn={state.turn === 1}
+                                money={state.playerMoney[1]}
                             />
                         </div>
                     </div>
@@ -3945,7 +4071,7 @@
             if (!actions || actions.length === 0) return null;
 
             return (
-                <div className="absolute bottom-[18.5vh] left-1/2 -translate-x-1/2 flex gap-[1.6vh] z-50 animate-pop">
+                <div className="absolute land-action-panel left-1/2 -translate-x-1/2 flex gap-[1.6vh] z-50 animate-pop">
                     {actions.map((act, i) => (
                         <button
                             key={i}
@@ -5941,8 +6067,8 @@
             // --- LANDSCAPE MODE (Classic 4-Sided Layout + Visible 4-Sided 牌山 + 鐵八墩 + Wind/Money/Dice) ---
             return (
                 <TileStyleContext.Provider value={tileStyle}>
-                <div className="w-full h-[100dvh] bg-[#1a3c26] overflow-hidden relative font-sans select-none">
-                    <div className="absolute inset-[1vh] rounded-[3vh] border-[1.2vh] border-[#5c3a21] bg-[#2d5a3f] shadow-2xl overflow-hidden">
+                <div className="land-table-shell w-full h-[100dvh] bg-[#1a3c26] overflow-hidden relative font-sans select-none flex">
+                    <div className="land-table-frame flex-1 min-w-0 min-h-0 border-[#5c3a21] bg-[#2d5a3f] shadow-2xl overflow-hidden relative">
                         {/* Felt Texture Overlay */}
                         <div
                             className="absolute inset-0 opacity-20 pointer-events-none"
@@ -5950,41 +6076,35 @@
                         />
 
                         {/* Top-Left Compact Round Wind & Base/Tai HUD */}
-                        <div className="absolute top-[1.6vh] left-[1.4vh] z-30 bg-black/70 border border-amber-300/35 rounded-xl px-2.5 py-1 text-white shadow-lg flex items-center gap-1.5">
-                            <span className="text-[13px] font-black text-amber-300 tracking-wide whitespace-nowrap">{roundLabel}</span>
-                            <span className="text-[10.5px] px-1.5 py-0.5 rounded bg-white/10 text-emerald-100 font-mono whitespace-nowrap">
+                        <div className="land-hud-compact absolute top-[1.2dvh] left-[1.1dvh] z-30 bg-black/70 border border-amber-300/35 rounded-xl px-2.5 py-1 text-white shadow-lg flex items-center gap-1.5">
+                            <span className="text-[12px] font-black text-amber-300 tracking-wide whitespace-nowrap">{roundLabel}</span>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-emerald-100 font-mono whitespace-nowrap">
                                 底{BASE_SCORE}/台{TAI_SCORE}
                             </span>
                         </div>
 
                         {/* Top-Right Tile Style, Sound Toggle & Reset Buttons */}
-                        <div className="absolute top-[1.6vh] right-[1.4vh] z-30 flex items-center gap-1">
+                        <div className="absolute top-[1.2dvh] right-[1.1dvh] z-30 flex items-center gap-1">
                             <button
                                 type="button"
-                                onClick={() => {
-                                    SoundEngine.unlock();
-                                    setShowStylePicker(true);
-                                }}
+                                onClick={handleOpenStylePicker}
                                 title={`切換牌面樣式（目前：${currentStyleObj.name}）`}
-                                className="touch-target px-2.5 py-1 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 border border-amber-300/50 text-amber-100 text-[11px] font-bold shadow-md transition-transform active:scale-95 whitespace-nowrap"
+                                className="land-hud-compact touch-target px-2.5 py-1 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 border border-amber-300/50 text-amber-100 text-[11px] font-bold shadow-md transition-transform active:scale-95 whitespace-nowrap"
                             >
                                 🀄 {currentStyleObj.name}
                             </button>
                             <button
                                 type="button"
-                                onClick={() => {
-                                    SoundEngine.unlock();
-                                    setSoundEnabled(v => !v);
-                                }}
+                                onClick={handleToggleSound}
                                 title={soundEnabled ? '音效與語音已開啟（兩男兩女真人聲線）' : '已靜音'}
-                                className="touch-target px-2.5 py-1 rounded-xl bg-black/55 hover:bg-black/70 border border-white/20 text-white text-[11px] font-bold shadow-md transition-transform active:scale-95 whitespace-nowrap"
+                                className="land-hud-compact touch-target px-2.5 py-1 rounded-xl bg-black/55 hover:bg-black/70 border border-white/20 text-white text-[11px] font-bold shadow-md transition-transform active:scale-95 whitespace-nowrap"
                             >
                                 {soundEnabled ? '🔊 音效開' : '🔇 靜音'}
                             </button>
                             <button
                                 type="button"
                                 onClick={handleResetMatch}
-                                className="touch-target px-2.5 py-1 rounded-xl bg-black/55 hover:bg-black/70 border border-white/20 text-white text-[11px] font-bold shadow-md transition-transform active:scale-95 whitespace-nowrap"
+                                className="land-hud-compact touch-target px-2.5 py-1 rounded-xl bg-black/55 hover:bg-black/70 border border-white/20 text-white text-[11px] font-bold shadow-md transition-transform active:scale-95 whitespace-nowrap"
                             >
                                 重新擲骰
                             </button>
